@@ -8,7 +8,145 @@
     build: 'Design from scratch'
   };
 
+  const photoChangeColour = 'Change the frosting colours';
+  const photoChangeDecoration = 'Remove or swap a decoration';
+  const photoSimplify = 'Simplify the design';
+  const photoKeepMood = 'Use the overall mood';
+  const photoNoMessage = 'No message';
+  const photoMessageLater = 'Decide with the baker';
+  const photoPlacement = /\b(?:on|along|around|across|near|at|down|over)\s+(?:(?:the|one|both)\s+)?(?:top|sides?|base|edges?|front|centre|center|border|bottom|rim|back|corners?|tiers?)\b/;
+  const photoRemoval = /\b(?:no|without|skip|omit|remove|leave off|avoid)\b/;
+  const photoClauseBoundary = /[.;\n]+|\b(?:but|and)\s+(?=(?:keep|add|make|use|change|remove|skip|omit|write)\b)/i;
+  const photoDetails = [
+    {
+      id: 'piping', match: /\b(?:piping|borders?|rosettes?|swags?)\b/,
+      title: 'Which piping pattern should the baker use, and where should it go?',
+      choices: ['Match the piping in the photo', 'Shell border along the base', 'Scalloped swags around the sides'],
+      example: 'Ivory shell piping on the top edge and around the base'
+    },
+    {
+      id: 'pearls', match: /\bpearls?\b/,
+      title: 'How should the pearls be arranged, and how many would you like?',
+      choices: ['Match the pearl layout in the photo', 'A few pearls on top', 'An even row around the base'],
+      example: 'Three tiny pearls between each bow'
+    },
+    {
+      id: 'bows', match: /\b(?:bows?|ribbons?)\b/,
+      title: 'What size and colour should the bows be, and where should they go?',
+      choices: ['Match the bows in the photo', 'One large bow at the front', 'Small bows spaced around the sides'],
+      example: 'Four small ivory bows spaced evenly around the sides'
+    },
+    {
+      id: 'flowers', match: /\b(?:roses?|flowers?|tulips?|daisies|orchids?)\b/,
+      title: 'What kind of flowers should the baker use, and how should they be arranged?',
+      choices: ['Match the flowers in the photo', 'A buttercream bouquet on top', 'A few flowers around the edge'],
+      example: 'Three pastel pink buttercream roses grouped on top'
+    },
+    {
+      id: 'toppings', match: /\b(?:topper|candles?|sprinkles|fruit|strawberr(?:y|ies)|cherr(?:y|ies)|berries)\b/,
+      title: 'Which toppings should stand out, and how should they be arranged?',
+      choices: ['Match the toppings in the photo', 'Cluster them in the centre', 'Space them around the top edge'],
+      example: 'Five cherries around the top edge with space for a message'
+    }
+  ];
+
+  const photoQuestion = (key, title, choices, example) => ({ id: 'photo-' + key, title, choices, example });
+
+  function photoClarifications(original, answers = {}) {
+    const notes = [original, answers['photo-keep'], answers['photo-change']].filter(Boolean).join('\n').toLowerCase();
+    const clauses = notes.replace(/[“"][^”"]+[”"]/g, '').split(photoClauseBoundary).flatMap((clause) => clause.split(/[!?]+/));
+    const result = [];
+    for (const { id, match, title, choices, example } of photoDetails) {
+      const hasUnplacedDetail = clauses.some((clause) => {
+        const mention = clause.match(match);
+        return mention && !photoRemoval.test(clause.slice(0, mention.index)) &&
+          !photoPlacement.test(clause) && !/\bas (?:shown|pictured)\b/.test(clause);
+      });
+      if (hasUnplacedDetail) result.push(photoQuestion(id, title, choices, example));
+    }
+
+    const colourNames = /\b(?:pink|blue|green|purple|yellow|red|orange)\b/;
+    const colourMention = clauses.map((clause) => clause
+      .replace(/\b(?:swap|replace|change)\b.*?\b(?:for|with|to)\s+/, '')
+      .replace(/\b(?:instead of|rather than)\b.*$/, ''))
+      .find((clause) => colourNames.test(clause) && !photoRemoval.test(clause));
+    const colour = colourMention?.match(colourNames)?.[0];
+    const shade = colour && new RegExp('\\b(?:pastel|bright|light|dark|dusty|deep|soft|baby|hot|pale|muted)\\s+' + colour + '\\b');
+    if (colour && !shade.test(colourMention)) {
+      result.push(photoQuestion('palette', 'What shade of ' + colour + ' should the baker use, and on which parts of the cake?',
+        ['Pastel ' + colour + ' for the base', 'Bright ' + colour + ' for the piping', 'Match the ' + colour + ' in the photo'],
+        'Pale ' + colour + ' base with ivory piping and a darker border'));
+    } else if (/\bchang(?:e|ing) the (?:frosting )?colou?rs\b/.test(notes)) {
+      result.push(photoQuestion('palette', 'Which colours should go on the base, piping and accents?',
+        ['Change the base colour only', 'Keep the base and change the piping', 'Use a new palette throughout'],
+        'Lilac base with ivory piping and pale pink bows'));
+    }
+
+    const messageClause = original.split(photoClauseBoundary).find((clause) =>
+      /\b(?:happy birthday|happy anniversary|congratulations|write|writing|say|saying|reads?|reading|lettering|message|inscription|text)\b/i.test(clause));
+    const noMessage = messageClause && photoRemoval.test(messageClause.replace(/[“"][^”"]+[”"]/g, '').toLowerCase());
+    const exactMessage = messageClause && !noMessage &&
+      /[“"][^”"]+[”"]|\b(?:happy birthday|happy anniversary|congratulations)\b/i.test(messageClause);
+    const messageAnswer = answers['photo-message'];
+    if (!noMessage && !exactMessage && !messageAnswer) {
+      result.push(photoQuestion('message', 'What should the cake say? Include the exact spelling and punctuation.',
+        [photoNoMessage, photoMessageLater], 'Happy 21st Birthday, Mia!'));
+    } else if ((exactMessage || (messageAnswer && ![photoNoMessage, photoMessageLater].includes(messageAnswer))) &&
+        !photoPlacement.test(messageClause?.toLowerCase() || '')) {
+      result.push(photoQuestion('message-placement', 'Where should the message go, and how should it look?',
+        ['Centred on top in piped lettering', 'On the cake board', 'On a small plaque at the front'],
+        'Small ivory lettering on top, with room for the candles'));
+    }
+    return result;
+  }
+
+  function photoQuestions(original) {
+    const result = [];
+    if (!/\b(?:keep|retain|preserve)\b\s+\S/i.test(original)) {
+      result.push(photoQuestion('keep', 'Which parts of the design from the photo should the baker keep?',
+        ['Keep the piping and border', 'Keep the decoration layout', photoKeepMood],
+        'Keep the scalloped border and the spacing of the pearls'));
+    }
+    if (!/\b(?:change|swap|replace|omit|remove|leave off|without|instead of|make it|no)\b/i.test(original)) {
+      result.push(photoQuestion('change', 'What should the baker change or leave off?',
+        [photoChangeColour, photoChangeDecoration, photoSimplify, 'Keep the design as shown'],
+        'Swap the red bows for ivory and leave off the topper'));
+    }
+    return result.concat(photoClarifications(original));
+  }
+
+  function photoFollowUps(original, answers) {
+    const alreadyAsked = new Set(photoQuestions(original).map(({ id }) => id));
+    const result = photoClarifications(original, answers).filter(({ id }) => !alreadyAsked.has(id));
+    if ([photoChangeDecoration, photoSimplify].includes(answers['photo-change'])) {
+      result.push(photoQuestion('swap', 'Which decoration should the baker remove, reduce or replace?',
+        ['Leave off the topper', 'Use fewer decorations', 'Decide with the baker'],
+        'Leave off the cherries and keep just two bows at the front'));
+    }
+    if ([photoKeepMood, 'Keep the decoration layout'].includes(answers['photo-keep'])) {
+      result.push(photoQuestion('priority', 'Which detail matters most if the baker needs to adapt the design?',
+        ['The overall style', 'The placement of the main decoration', 'The colour palette'],
+        'Keep the bow placement even if the frosting finish changes'));
+    }
+    return result;
+  }
+
+  function refinePhoto(original, answers) {
+    const fields = [
+      ['keep', 'Keep from the photo'], ['priority', 'Most important detail'], ['change', 'Changes'],
+      ['swap', 'Decorations to remove or replace'], ['palette', 'Frosting and accent colours'],
+      ['piping', 'Piping'], ['pearls', 'Pearl arrangement'], ['bows', 'Bows and ribbons'],
+      ['flowers', 'Flowers'], ['toppings', 'Toppings'], ['message', 'Cake message'], ['message-placement', 'Message placement']
+    ];
+    const clarifications = fields.flatMap(([key, label]) => {
+      const answer = answers['photo-' + key]?.trim();
+      return answer ? [label + ' — ' + answer] : [];
+    });
+    return ['Please use my reference photo as inspiration.', original.trim(), ...clarifications].filter(Boolean).join('\n\n');
+  }
+
   function questions(instructions, context) {
+    if (context.path === 'upload') return photoQuestions(instructions);
     const text = instructions.trim().toLowerCase();
     if (!text) return [];
     const result = [];
@@ -36,6 +174,7 @@
   }
 
   function refine(original, context, answers) {
+    if (context.path === 'upload') return refinePhoto(original, answers);
     const opening = context.path === 'build'
       ? 'Please make a ' + context.size + '-inch ' + context.shape.toLowerCase() + ' cake in ' + context.flavour.toLowerCase() + '.'
       : context.path === 'gallery'
@@ -155,9 +294,14 @@
     suggestDesign,
     guidedQuestions,
     guidedDesign,
-    async suggest({ original, context, answers }) {
+    async suggest({ original, context, answers, finish = false }) {
       await pause(460);
-      return answers ? { suggestion: refine(original, context, answers) } : { questions: questions(original, context) };
+      if (!answers) return { questions: questions(original, context) };
+      if (context.path === 'upload' && !finish) {
+        const followUps = photoFollowUps(original, answers);
+        if (followUps.length) return { questions: followUps, followUp: true };
+      }
+      return { suggestion: refine(original, context, answers) };
     },
     async submit() {
       await pause(470);

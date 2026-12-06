@@ -195,12 +195,12 @@
   }
 
   const featuredCakes = [
-    ['piped-hearts', 'Piped hearts', 'Ivory birthday cake with red piped hearts and a scalloped border', 68],
-    ['pressed-flowers', 'Garden party', 'White cake covered with orange, pink and purple flowers', 68],
-    ['purple-princess', 'Princess in purple', 'Princess cake with a purple skirt and white piped garlands', 67],
-    ['orchid-bows', 'Orchids and ribbons', 'Pale pink cake with orchids, white bows and pearl details', 68],
-    ['star-topper', 'Birthday wish', 'Round character cake with a rosy face and a tall star-tipped party hat', 62],
-    ['raspberry-party', 'Raspberry party', 'Smiling yellow cake topped with raspberries and a striped birthday hat', 60]
+    ['piped-hearts', 'Piped hearts', 'Ivory birthday cake with red piped hearts and a scalloped border', 72, 8],
+    ['pressed-flowers', 'Garden party', 'White cake covered with orange, pink and purple flowers', 69, 4],
+    ['purple-princess', 'Princess in purple', 'Princess cake with a purple skirt and white piped garlands', 70, -11],
+    ['orchid-bows', 'Orchids and ribbons', 'Pale pink cake with orchids, white bows and pearl details', 70, 8],
+    ['star-topper', 'Birthday wish', 'Round character cake with a rosy face and a tall star-tipped party hat', 64, -13],
+    ['raspberry-party', 'Raspberry party', 'Smiling yellow cake topped with raspberries and a striped birthday hat', 59, 5]
   ];
 
   let stopHomeSlideshow;
@@ -213,6 +213,7 @@
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let playing;
     let index = 0;
+    let slideWidth = track.getBoundingClientRect().width;
 
     function setPlaying(value) {
       playing = value;
@@ -224,16 +225,23 @@
     function advance(direction) {
       const next = (index + direction + featuredCakes.length) % featuredCakes.length;
       const wrap = Math.abs(next - index) > 1;
-      track.scrollTo({ left: next * track.clientWidth, behavior: motion.matches || wrap ? 'instant' : 'smooth' });
+      track.scrollTo({ left: next * slideWidth, behavior: motion.matches || wrap ? 'instant' : 'smooth' });
     }
 
     track.addEventListener('scroll', () => {
-      const visible = Math.max(0, Math.min(featuredCakes.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      const visible = Math.max(0, Math.min(featuredCakes.length - 1, Math.round(track.scrollLeft / slideWidth)));
       if (visible === index) return;
       index = visible;
       caption.textContent = featuredCakes[index][1];
       counter.textContent = (index + 1) + ' / ' + featuredCakes.length;
     }, { passive: true });
+    const resize = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      if (!width || width === slideWidth) return;
+      slideWidth = width;
+      track.scrollTo({ left: index * slideWidth, behavior: 'instant' });
+    });
+    resize.observe(track);
     track.addEventListener('pointerdown', () => setPlaying(false));
     showcase.addEventListener('focusin', event => {
       if (event.target.matches(':focus-visible')) setPlaying(false);
@@ -257,6 +265,7 @@
     }, 6000);
     return () => {
       clearInterval(timer);
+      resize.disconnect();
       motion.removeEventListener('change', respectMotion);
     };
   }
@@ -272,9 +281,10 @@
         <section class="hero-showcase" aria-label="Cakes from iimoo Bakehouse" aria-roledescription="carousel">
         <div class="hero-art">
           <div class="hero-photo"><div class="hero-track">
-            ${featuredCakes.map(([file, , alt, position], index) => `<img src="assets/featured-cakes/${file}.webp" alt="${alt}" style="object-position: 50% ${position}%" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="1120" height="1493">`).join('')}
+            ${featuredCakes.map(([file, , alt, focus, offset], index) => `<div class="hero-slide">
+              <img src="assets/featured-cakes/${file}.webp" alt="${alt}" style="--photo-focus: ${focus}%; --photo-offset: ${offset}%" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="1120" height="1493">
+            </div>`).join('')}
           </div></div>
-          <div class="cake-tag" aria-hidden="true"><em>Cake inspiration</em> ${icon('heart')}</div>
           <div class="floating hero-cherry">${sweet('cherry')}</div>
           <div class="floating hero-star">${icon('sparkle')}</div>
           <div class="floating hero-bow">${sweet('bow')}</div>
@@ -297,7 +307,7 @@
             <p>Pick the starting point that feels right for you.</p>
           </div>
           <div class="pathways">
-            ${Object.entries(paths).map(([key, details]) => `<a class="path-card ${key}" href="${href(key)}" data-path-card>
+            ${Object.entries(paths).map(([key, details]) => `<a class="path-card ${key}" href="${href(key)}">
               <div class="path-picture"><img src="assets/${details.image}" alt="" width="255" height="230"></div>
               <div class="path-copy"><h3>${details.title}</h3><p>${details.description}</p><span class="path-action">${labelIcon(details.action, 'arrow')}</span></div>
             </a>`).join('')}
@@ -587,23 +597,34 @@
 
   function helperMarkup(draft) {
     const state = draft.helper;
-    const head = `<div class="helper-head">${mascot()}<div><h3>Little Cake Helper</h3><p>${state?.phase === 'busy' ? 'Whisking your ideas together…' : 'A little help making your ideas clear.'}</p></div></div>`;
+    const isPhoto = draft.path === 'upload';
+    const description = isPhoto ? 'Tell the baker which details to keep or change.' : 'A little help making your ideas clear.';
+    const head = `<div class="helper-head">${mascot()}<div><h3>Little Cake Helper</h3><p>${state?.phase === 'busy' ? 'Whisking your ideas together…' : description}</p></div></div>`;
     if (state?.phase === 'busy') return head + `<div class="mixing" role="status">${icon('whisk')} <span>Stirring in the details</span></div>`;
     if (state?.phase === 'questions') {
-      const questions = state.questions.map(({ id, title, choices }, index) => `<fieldset class="question" style="--question-delay:${index * 45}ms">
-        <legend>${escape(title)}</legend><div class="answer-chips">${[...new Set(choices)].map((answer) => `<button type="button" class="chip" data-answer="${escape(id)}" data-value="${escape(answer)}" aria-pressed="${state.answers[id] === answer}">${escape(answer)}</button>`).join('')}</div>
-        <label class="custom-answer"><span>${id === 'message' ? 'Or write the exact wording' : 'Or tell us in your own words'}</span><input type="text" data-custom-answer="${id}" value="${escape(choices.includes(state.answers[id]) ? '' : state.answers[id] || '')}" maxlength="140" placeholder="${id === 'message' ? 'Happy Birthday Chloe' : 'Your own answer'}"></label>
-      </fieldset>`).join('');
-      return head + `<p class="helper-lead" tabindex="-1" id="helper-result">Let’s sprinkle in a little more detail.</p>${questions}<div class="helper-actions"><button type="button" class="button secondary" data-action="refine-answers">${labelIcon('Refine my description', 'sparkle')}</button><button type="button" class="text-link" data-action="keep-original">Keep my original</button></div>`;
+      const questions = state.questions.map(({ id, title, choices, example }, index) => {
+        const isMessage = id === 'message' || id === 'photo-message';
+        return `<fieldset class="question" style="--question-delay:${index * 45}ms">
+          <legend>${escape(title)}</legend><div class="answer-chips">${[...new Set(choices)].map((answer) => `<button type="button" class="chip" data-answer="${escape(id)}" data-value="${escape(answer)}" aria-pressed="${state.answers[id] === answer}">${escape(answer)}</button>`).join('')}</div>
+          <label class="custom-answer"><span>${isMessage ? 'Or write the exact wording' : 'Or tell us in your own words'}</span><input type="text" data-custom-answer="${escape(id)}" value="${escape(choices.includes(state.answers[id]) ? '' : state.answers[id] || '')}" maxlength="140" placeholder="${escape(example || (isMessage ? 'Happy Birthday Chloe' : 'Your own answer'))}"></label>
+        </fieldset>`;
+      }).join('');
+      const lead = isPhoto ? (state.followUp ? 'A few follow-up questions. You can skip any of them.' : 'Answer any questions that help describe your cake.') : 'Let’s sprinkle in a little more detail.';
+      const nextLabel = isPhoto ? (state.followUp ? 'Draft my note' : 'Continue') : 'Refine my description';
+      const draftNow = isPhoto && !state.followUp ? '<button type="button" class="text-link" data-action="draft-helper-now">Draft my note now</button>' : '';
+      const closeLabel = isPhoto && !draft.original.trim() ? 'Close helper' : 'Keep my original';
+      return head + `<p class="helper-lead" tabindex="-1" id="helper-result">${lead}</p>${questions}<div class="helper-actions"><button type="button" class="button secondary" data-action="refine-answers">${labelIcon(nextLabel, 'sparkle')}</button>${draftNow}<button type="button" class="text-link" data-action="keep-original">${closeLabel}</button></div>`;
     }
     if (state?.phase === 'suggestion') {
       return head + `<p class="helper-lead" tabindex="-1" id="helper-result">Sweet! Here’s a clearer version.</p>
         <label class="visually-hidden" for="helper-suggestion">Editable suggested instructions</label>
-        <textarea rows="5" id="helper-suggestion" maxlength="2400">${escape(state.suggestion)}</textarea>
+        <textarea rows="5" id="helper-suggestion" maxlength="${isPhoto ? 3600 : 2400}">${escape(state.suggestion)}</textarea>
         <div class="helper-actions"><button type="button" class="button secondary" data-action="accept-helper">${labelIcon('Use this version', 'check')}</button><button type="button" class="text-link" data-action="edit-helper">Edit suggestion</button><button type="button" class="text-link" data-action="keep-original">Keep my original</button></div>`;
     }
     if (state?.phase === 'accepted') {
-      return head + `<p class="accepted-note">${icon('check')} Helper version saved. Your original is included in the request.</p><div class="helper-actions"><button type="button" class="text-link" data-action="edit-helper">Edit saved version</button><button type="button" class="text-link" data-action="keep-original">Keep my original only</button></div>`;
+      const savedMessage = draft.original.trim() ? 'Helper version saved. Your original is included in the request.' : 'Your note is included in the request.';
+      const resetLabel = draft.original.trim() ? 'Keep my original only' : 'Remove helper note';
+      return head + `<p class="accepted-note">${icon('check')} ${savedMessage}</p><div class="helper-actions"><button type="button" class="text-link" data-action="edit-helper">Edit saved version</button><button type="button" class="text-link" data-action="keep-original">${resetLabel}</button></div>`;
     }
     return head + '<div class="helper-actions"><button type="button" class="button secondary" data-action="ask-helper">' + labelIcon('Help me refine this', 'sparkle') + '</button></div><p class="helper-error error-text" role="alert" hidden></p>';
   }
@@ -1081,8 +1102,8 @@
     }, 140);
   }
 
-  async function askHelper(draft, answers) {
-    if (!draft.original.trim()) {
+  async function askHelper(draft, answers, finish = false) {
+    if (draft.path !== 'upload' && !draft.original.trim()) {
       const error = document.querySelector('.helper-error');
       error.textContent = 'Write a few words about your cake first.';
       error.hidden = false;
@@ -1093,14 +1114,16 @@
     draft.helper = session;
     updateHelper(draft);
     announce('Whisking your ideas together.');
-    const payload = { original: draft.original, context: getRequest(draft), answers };
+    const payload = { original: draft.original, context: getRequest(draft), answers, finish };
     let result = await CakeServices.suggest(payload);
     if (draft.helper !== session) return;
     if (result.questions && !result.questions.length) {
-      result = await CakeServices.suggest({ ...payload, answers: {} });
+      result = await CakeServices.suggest({ ...payload, answers: {}, finish: true });
       if (draft.helper !== session) return;
     }
-    draft.helper = result.questions ? { phase: 'questions', questions: result.questions, answers: {} } : { phase: 'suggestion', suggestion: result.suggestion };
+    draft.helper = result.questions
+      ? { phase: 'questions', questions: result.questions, answers: answers || {}, followUp: result.followUp }
+      : { phase: 'suggestion', suggestion: result.suggestion };
     updateHelper(draft, '#helper-result');
     if (result.suggestion && draft === current()) burst(document.querySelector('.helper .mascot'), 7);
   }
@@ -1153,10 +1176,6 @@
   view.addEventListener('click', (event) => {
     const target = event.target.closest('button, a, [data-item]');
     if (!target) return;
-    if (target.matches('[data-path-card]')) {
-      burst(target.querySelector('.path-action'), 11);
-      return;
-    }
     const draft = current();
     if (!draft) return;
     if (target.dataset.guideExample) {
@@ -1276,7 +1295,9 @@
     }
     if (action === 'edit-text') openLettering(draft, draft.items.find(({ id }) => id === draft.selected));
     if (action === 'ask-helper') askHelper(draft);
-    if (action === 'refine-answers') askHelper(draft, { ...draft.helper.answers });
+    if (action === 'refine-answers' || action === 'draft-helper-now') {
+      askHelper(draft, { ...draft.helper.answers }, draft.helper.followUp || action === 'draft-helper-now');
+    }
     if (action === 'edit-helper') {
       if (draft.helper.phase === 'accepted') {
         draft.helper = { phase: 'suggestion', suggestion: draft.refined };
@@ -1300,7 +1321,7 @@
       draft.refined = '';
       draft.helper = null;
       updateHelper(draft, '[data-action="ask-helper"]');
-      toast('Your original wording is ready.');
+      if (draft.original.trim()) toast('Your original wording is ready.');
     }
     if (action === 'copy') copyRequest(draft);
     if (action === 'download-preview') downloadCakePreview(target);
@@ -1561,6 +1582,13 @@
     main.focus();
     main.scrollIntoView();
   });
-  window.addEventListener('hashchange', renderRoute);
+  window.addEventListener('hashchange', () => {
+    const destination = location.hash.slice(1);
+    const fromHome = route.path === 'home';
+    renderRoute();
+    if (fromHome && (Object.hasOwn(paths, destination) || destination === 'crepes') && !reducedMotion()) {
+      view.firstElementChild.dataset.entryMotion = destination;
+    }
+  });
   renderRoute();
 })();
