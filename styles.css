@@ -77,6 +77,8 @@ h1:focus, h2:focus, .helper-lead:focus, .dialog-inner:focus { outline: none; }
 .top-nav a:hover, .top-nav [aria-current] { color: var(--jam); text-decoration: underline; text-underline-offset: .27em; }
 .top-nav .nav-studio { padding: 10px 16px; border: 1px solid #d9a9b7; border-radius: 999px; background: #fff2f3; color: var(--jam-dark); }
 .nav-crepes { white-space: nowrap; }
+.nav-describe { white-space: nowrap; color: var(--jam-dark); }
+@media (max-width: 430px) { .top-nav .nav-crepes { display: none; } }
 .home-crepes { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-block: 35px; }
 .guide-card, .crepe-card { padding: clamp(18px, 4vw, 36px); border: 1px solid var(--line); border-radius: 19px; background: var(--sheet); }
 #cake-guide { max-width: 640px; margin-inline: auto; }
@@ -482,7 +484,7 @@ textarea::placeholder, input::placeholder { color: #806061; opacity: 1; }
   .top-nav { gap: 9px; font-size: .81rem; }
   .top-nav > a { min-height: 41px; display: grid; align-items: center; }
   .top-nav .nav-studio { display: flex; white-space: nowrap; padding: 6px 9px; }
-  .top-nav .nav-upload, .nav-gallery-prefix, .nav-studio svg { display: none; }
+  .top-nav .nav-upload, .nav-gallery-prefix, .nav-studio svg, .nav-describe-long { display: none; }
   .nav-gallery-label { text-transform: capitalize; }
   .hero { --hero-inset: 7px; grid-template-columns: 1fr; padding-block: 30px 37px; gap: 24px; }
   .hero-copy { padding: 0; }

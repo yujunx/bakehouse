@@ -26,6 +26,39 @@ In Decorate, open **Design with a prompt** to preview and apply an editable conc
 
 Drafts, including uploaded photos, stay in the open tab as you move between screens. If you share a photo-based request, include the original image alongside the copied text.
 
+## Describe a cake, see it in 3D (`ai-cake.html`)
+
+Customers type the cake they want in English, Bahasa Malaysia or Manglish. For example: *3 tier cake, banana on it, red dots on the second floor, write "Happy Birthday Mum"*. The page builds the cake in 3D so they can turn it all the way round, zoom in, save a picture and send it to the baker on WhatsApp. They can keep changing it in plain words ("make the top tier blue", "add 3 candles", "remove the dots") and undo any change.
+
+The whole design is stored in the page link (`#design=…`). When a customer shares the link, the baker opens the same 3D cake instead of guessing from a chat message.
+
+How it works:
+
+1. `ai-cake/ai-client.js` sends the prompt to **ILMU** (YTL AI Labs, model `ilmu-glm-5.3`) through our own `/api/design-cake` endpoint, so the API key never reaches the browser. If ILMU has no key or fails, the endpoint asks **Google Gemini** instead. On the free tier it tries `gemini-4-hydrogen`, then `gemini-3.8-flash` (about 20 requests a day each), then `gemini-3.5-flash-lite` (about 500 a day, fastest). The AI replies with a small JSON cake description: tiers, colours, finish, side pattern, border, drip, toppings and writing.
+2. `ai-cake/cake-spec.js` checks and cleans that JSON. If no AI can be reached, a built-in reader handles common English and Malay requests instead (typos included), so the page always works.
+3. `ai-cake/cake-3d.js` builds the cake with Three.js from simple shapes:
+   - **Tiers:** 1–4, in round, square, heart or rectangle (sheet cake) shapes. "Bento" gives one 4" lunchbox cake.
+   - **Finishes and side patterns:** buttercream, semi-naked, pearl shimmer, mirror glaze or marble; dots, stripes, stars, hearts, vintage swags or confetti
+   - **Borders, glaze and wraps:** pearl or vintage shell piping, drip glaze, ombré fade, ribbon band with a bow, and a KitKat wall
+   - **Toppings:** 39 kinds. They include number candles ("candle for 18" shows a gold 1 and 8), sparklers, balloons, a money fan, gold coins, a unicorn horn and a teddy bear. There are also Ferrero Rocher, Oreo, Pocky, gems, meringue kisses, marshmallows, bows, butterflies, a crown, gold leaf, mint leaves and fresh fruit. "Mixed berries" and "mixed fruit" add several fruits at once. Toppings can be big or small and can sit in the centre.
+   - **Writing:** on the top, the front, or a topper card
+
+   Requests it can't draw go to a "For the baker" note: a figurine, an edible photo, a piñata, a flavour, a dietary need or a pickup date.
+
+### Run it locally (Windows, nothing to install)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\dev-server.ps1
+```
+
+Open http://127.0.0.1:8765/ai-cake.html. To use an AI, copy `.env.example` to `.env.local` and paste at least one key: `ILMU_API_KEY` from [console.ilmu.ai](https://console.ilmu.ai) › API Keys (claim the free credit on the Dashboard first), or the free `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey). Restart the server after changing keys. Git never commits `.env.local`. Without a key, the page uses the built-in reader and shows "Quick helper (AI offline)".
+
+### Deploy (live link)
+
+Import the GitHub repo into [Vercel](https://vercel.com/new) with no framework and no build command. Under Settings › Environment Variables, add `ILMU_API_KEY` and/or `GEMINI_API_KEY` (optionally `ILMU_MODEL` and `GEMINI_MODEL`), then redeploy. Vercel serves the static site and runs `api/design-cake.js` as the AI proxy. GitHub Pages also works, but only with the offline reader. To use the AI from there, point the `cake-ai-endpoint` meta tag in `ai-cake.html` at the Vercel URL.
+
+Set iimoo's WhatsApp number in `BAKERY_WHATSAPP` at the top of `ai-cake/app.js`.
+
 ## Design and implementation
 
 The prototype uses a cake-box arch, illustrated scrapbook cards and a raspberry-and-vanilla palette. Fraunces gives headlines the character of bakery lettering, with Nunito Sans for comfortable reading. The cake editor projects 3D cake geometry and illustrated decorations into SVG, so it runs offline without a graphics library. Motion follows visible actions such as dropping a decoration, uploading a photo or opening the final cake box. The site respects reduced-motion preferences.

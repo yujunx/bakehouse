@@ -1,0 +1,160 @@
+import { CakeViewer } from './cake-3d.js';
+import { designCake } from './ai-client.js';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js';
+
+// iimoo's WhatsApp number in international format without "+" (e.g. "60123456789").
+// Leave empty to let the customer pick the chat themselves.
+const BAKERY_WHATSAPP = '';
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  form: $('prompt-form'), prompt: $('prompt'), submit: $('submit'), source: $('source'),
+  design: $('design'), name: $('design-name'), list: $('design-list'), notes: $('notes'), undo: $('undo'),
+  whatsapp: $('whatsapp'), copy: $('copy-link'), startOver: $('start-over'),
+  loading: $('viewer-loading'), loadingText: $('loading-text'), spin: $('spin'), reset: $('reset-view'), save: $('save-png'), toast: $('toast')
+};
+
+let viewer;
+let spec = null;
+const undoStack = [];
+
+function toast(message) {
+  els.toast.textContent = message;
+  els.toast.hidden = false;
+  els.toast.classList.remove('toast-in');
+  void els.toast.offsetWidth;
+  els.toast.classList.add('toast-in');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { els.toast.hidden = true; }, 2600);
+}
+
+const shareLink = () => location.origin + location.pathname + '#design=' + encodeSpec(spec);
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function swatch(hex) { return '<span class="ai-swatch" style="background:' + hex + '"></span>'; }
+
+function renderSummary() {
+  els.design.hidden = false;
+  els.name.textContent = spec.name;
+  const total = spec.tiers.length;
+  const rows = [['Shape', spec.shape[0].toUpperCase() + spec.shape.slice(1) + ' · ' + total + (total === 1 ? ' tier' : ' tiers')]];
+  [...spec.tiers].reverse().forEach((tier, r) => {
+    const i = total - 1 - r;
+    const { name, detail } = describeTier(tier, i, total);
+    rows.push([name, swatch(tier.color) + escapeHtml(detail), true]);
+  });
+  rows.push(['Toppings', spec.toppings.length ? spec.toppings.map((t) => escapeHtml(describeTopping(t, total))).join('<br>') : 'None', true]);
+  rows.push(['Writing', spec.text ? escapeHtml(describeText(spec.text, total)) : 'None', true]);
+  els.list.innerHTML = rows.map(([term, value, html]) => '<div><dt>' + term + '</dt><dd>' + (html ? value : escapeHtml(value)) + '</dd></div>').join('');
+  els.notes.hidden = !spec.notes.length;
+  els.notes.innerHTML = spec.notes.length ? '<li class="notes-title">For the baker (not shown in 3D)</li>' + spec.notes.map((n) => '<li>' + escapeHtml(n) + '</li>').join('') : '';
+  els.undo.hidden = !undoStack.length;
+  const message = orderText(spec, shareLink());
+  els.whatsapp.href = 'https://wa.me/' + BAKERY_WHATSAPP + '?text=' + encodeURIComponent('Hi iimoo! I would like to order this cake 🎂\n\n' + message);
+  els.submit.textContent = 'Update my cake';
+  els.prompt.placeholder = 'Change anything: “make the top tier blue”, “add 3 candles”, “remove the dots”…';
+}
+
+function show(next, { keepView = true } = {}) {
+  spec = next;
+  viewer?.setSpec(spec, { keepView });
+  renderSummary();
+  window.history.replaceState(null, '', '#design=' + encodeSpec(spec));
+}
+
+const loadingLines = ['Whisking up your cake…', 'Stacking the tiers…', 'Placing the toppings…', 'Piping the words…'];
+function setBusy(busy) {
+  els.submit.disabled = busy;
+  els.loading.hidden = !busy;
+  clearInterval(setBusy.timer);
+  if (busy) {
+    let i = 0;
+    els.loadingText.textContent = loadingLines[0];
+    setBusy.timer = setInterval(() => { i = (i + 1) % loadingLines.length; els.loadingText.textContent = loadingLines[i]; }, 1400);
+  }
+}
+
+els.form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const prompt = els.prompt.value.trim();
+  if (!prompt) return;
+  setBusy(true);
+  els.source.textContent = '';
+  const result = await designCake(prompt, spec);
+  setBusy(false);
+  if (spec) undoStack.push(spec);
+  show(result.spec, { keepView: Boolean(spec) });
+  const online = result.source === 'ai';
+  els.source.textContent = online ? '✦ Designed by ' + result.provider + ' AI' : 'Quick helper (AI offline)';
+  els.source.title = online ? (result.model || '') : (result.reason || '');
+  els.source.dataset.source = result.source;
+  els.prompt.value = '';
+});
+
+els.prompt.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); els.form.requestSubmit(); }
+});
+
+document.querySelectorAll('[data-example]').forEach((chip) => chip.addEventListener('click', () => {
+  els.prompt.value = chip.dataset.example;
+  els.prompt.focus();
+}));
+
+els.undo.addEventListener('click', () => { if (undoStack.length) show(undoStack.pop()); });
+els.startOver.addEventListener('click', () => {
+  undoStack.length = 0;
+  spec = null;
+  window.history.replaceState(null, '', location.pathname);
+  els.design.hidden = true;
+  els.submit.textContent = 'Show my cake';
+  els.source.textContent = '';
+  viewer?.setSpec(emptySpec());
+  els.prompt.focus();
+});
+els.copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(shareLink()); toast('Link copied: anyone with it sees this cake in 3D'); }
+  catch { window.prompt('Copy this link', shareLink()); }
+});
+els.spin.addEventListener('click', () => {
+  const on = els.spin.getAttribute('aria-pressed') !== 'true';
+  els.spin.setAttribute('aria-pressed', String(on));
+  viewer?.setAutoRotate(on);
+});
+els.reset.addEventListener('click', () => viewer?.resetView());
+els.save.addEventListener('click', () => {
+  if (!viewer) return;
+  const link = document.createElement('a');
+  link.download = (spec?.name || 'cake').replace(/[^\w]+/g, '-').toLowerCase() + '.png';
+  link.href = viewer.snapshot();
+  link.click();
+});
+
+async function start() {
+  try {
+    viewer = new CakeViewer(document.getElementById('viewer'));
+  } catch (error) {
+    console.error(error);
+    document.getElementById('viewer-error').hidden = false;
+  }
+  if (viewer) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    viewer.setAutoRotate(!reduced);
+    els.spin.setAttribute('aria-pressed', String(!reduced));
+    viewer.onInteract = () => { viewer.setAutoRotate(false); els.spin.setAttribute('aria-pressed', 'false'); };
+  }
+  // Wait for the lettering font so text on the cake uses Fraunces.
+  await Promise.race([document.fonts.load('italic 600 64px Fraunces'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+  const code = location.hash.match(/^#design=(.+)$/)?.[1];
+  const shared = code && decodeSpec(code);
+  if (shared) {
+    document.getElementById('shared-banner').hidden = false;
+    show(shared, { keepView: false });
+  } else {
+    viewer?.setSpec(emptySpec());
+  }
+  window.__cake = { get spec() { return spec; }, viewer };
+}
+start();
