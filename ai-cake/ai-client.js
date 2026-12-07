@@ -1,7 +1,7 @@
 // Turns a customer's words into a cake spec using an AI model (ILMU first, then free Gemini) through our own
 // /api/design-cake proxy, so the API key never reaches the browser. Falls back to the offline parser when no AI answers.
-import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207i';
-import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207i';
+import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207j';
+import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207j';
 
 // GitHub Pages has no server, so the copy there asks the Vercel site's AI function (it allows other sites).
 const endpoint = location.hostname.endsWith('github.io')

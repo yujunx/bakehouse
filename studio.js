@@ -111,9 +111,9 @@
   const galleryPageCount = Math.ceil(galleryDesigns.length / galleryPageSize);
   let galleryPage = 0;
   const paths = {
-    gallery: { title: 'Make It Mine', action: 'Browse cakes', image: 'path-gallery.png', description: 'Pick a favourite from the sample gallery and make it your own.', steps: [['', 'Pick a cake'], ['details', 'Make it yours'], ['review', 'Review']] },
-    upload: { title: 'Bring Your Inspiration', action: 'Bring a photo', image: 'path-upload.png', description: 'Share a cake photo and tell us which details you love.', steps: [['', 'Add a photo'], ['details', 'Make it yours'], ['review', 'Review']] },
-    build: { title: 'Dream It, Build It', action: 'Start designing', image: 'path-build.png', description: 'Answer a few questions or describe your idea directly. See your cake in 3D.', steps: [['', 'Cake idea'], ['decorate', 'Decorate'], ['notes', 'Finishing touches'], ['review', 'Review']] }
+    gallery: { title: 'Make It Mine', action: 'Browse cakes', image: 'path-gallery.png', description: 'Pick a favourite from the sample gallery and make it your own.', headline: 'Pick one of our cakes', blurb: 'Like a cake we have made? Choose it, then change the size, flavour or words.', how: ['Pick a cake', 'Change the details', 'Send on WhatsApp'], button: 'Browse our cakes', steps: [['', 'Pick a cake'], ['details', 'Make it yours'], ['review', 'Review']] },
+    upload: { title: 'Bring Your Inspiration', action: 'Bring a photo', image: 'path-upload.png', description: 'Share a cake photo and tell us which details you love.', headline: 'Send us a cake photo', blurb: 'Saw a cake on Instagram or Pinterest? Upload the picture and tell us what to change.', how: ['Upload your photo', 'Add the details', 'Send on WhatsApp'], button: 'Upload a photo', steps: [['', 'Add a photo'], ['details', 'Make it yours'], ['review', 'Review']] },
+    build: { title: 'Dream It, Build It', action: 'Start designing', image: 'path-build.png', description: 'Answer a few questions or describe your idea directly. See your cake in 3D.', headline: 'Describe it, see it in 3D', blurb: 'No photo? Type your idea in English or BM and our AI builds the cake in 3D.', how: ['Type your idea', 'See it in 3D', 'Send on WhatsApp'], button: 'Describe my cake', steps: [['', 'Cake idea'], ['decorate', 'Decorate'], ['notes', 'Finishing touches'], ['review', 'Review']] }
   };
 
   const defaultFoundation = {
@@ -270,13 +270,25 @@
     };
   }
 
+  // Real pictures for the three ways to order: our cakes, a customer's photo, and the AI's 3D cake.
+  function pathPicture(key) {
+    const photo = (src) => `<img src="${src}" alt="" loading="lazy" decoding="async">`;
+    if (key === 'gallery') {
+      return `<span class="pic-fan">${['raspberry-party', 'piped-hearts', 'star-topper'].map((name) => photo('assets/featured-cakes/' + name + '.webp')).join('')}</span>`;
+    }
+    if (key === 'upload') {
+      return `<span class="pic-phone">${photo('assets/featured-cakes/pressed-flowers.webp')}<span class="pic-badge">${icon('upload')} Your photo</span></span>`;
+    }
+    return `<span class="pic-3d">${photo('assets/option-3d.jpg')}<span class="pic-badge">${icon('sparkle')} 3D by AI</span></span>`;
+  }
+
   function home() {
     return `<div class="home">
       <section class="shell hero" aria-labelledby="home-title">
         <div class="hero-copy">
           <h1 id="home-title" tabindex="-1">A little cake.<br><em>A lot of you.</em></h1>
           <p>From the first swirl to the cherry on top, dream up a celebration cake that feels like yours.</p>
-          <a class="button primary" href="#start">${labelIcon('Find your starting point', 'down')}</a>
+          <a class="button primary" href="#start">${labelIcon('Choose how to order', 'down')}</a>
         </div>
         <section class="hero-showcase" aria-label="Cakes from iimoo Bakehouse" aria-roledescription="carousel">
         <div class="hero-art">
@@ -303,14 +315,16 @@
       <section class="path-section" aria-labelledby="start">
         <div class="shell">
           <div class="paths-heading">
-            <h2 id="start" tabindex="-1">Three ways to begin</h2>
-            <p>Pick the starting point that feels right for you.</p>
+            <h2 id="start" tabindex="-1">How would you like to order?</h2>
+            <p>Pick one of three easy ways. Each one ends with your cake request sent to iimoo on WhatsApp.</p>
           </div>
           <div class="pathways">
-            ${Object.entries(paths).map(([key, details]) => `<a class="path-card ${key}" href="${href(key)}">
-              <div class="path-picture"><img src="assets/${details.image}" alt="" width="255" height="230"></div>
-              <div class="path-copy"><h3>${details.title}</h3><p>${details.description}</p><span class="path-action">${labelIcon(details.action, 'arrow')}</span></div>
-            </a>`).join('')}
+            ${Object.entries(paths).map(([key, details], index) => `<a class="path-card ${key}" href="${href(key)}">
+              <span class="path-number" aria-hidden="true">${index + 1}</span>
+              <div class="path-picture" aria-hidden="true">${pathPicture(key)}</div>
+              <div class="path-copy"><span class="path-tag">${details.title}</span><h3>${details.headline}</h3><p>${details.blurb}</p>
+                <ol class="path-how">${details.how.map((step, n) => `<li><b>${n + 1}</b>${step}</li>`).join('')}</ol>
+                <span class="path-action">${labelIcon(details.button, 'arrow')}</span></div></a>`).join('')}
           </div>
         </div>
       </section>
