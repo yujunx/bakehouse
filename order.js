@@ -8,7 +8,7 @@
  *   s   3D cake spec (ai-cake/cake-spec.js): shown spinning, and turned into the details below
  *   r   [[label, value, hex?], ...] the cake details     n  [[heading, text], ...] notes
  */
-const VERSION = '20261207m';
+const VERSION = '20261207n';
 const KINDS = {
   mim: { label: 'Make It Mine', note: 'Picked from the iimoo gallery' },
   upload: { label: 'Bring Your Inspiration', note: 'Customer’s own inspiration photo' },
@@ -41,7 +41,15 @@ function chip(text, hex) {
   const light = 0.299 * r + 0.587 * g + 0.114 * b > 150;
   return `<span class="chip${light ? ' light' : ''}" style="--c:${hex}">${esc(text)}</span>`;
 }
-const value = (parts) => (Array.isArray(parts) ? parts : [parts]).map((p) => (typeof p === 'string' ? chip(p) : chip(p.t, p.c))).join('');
+const value = (parts) => (Array.isArray(parts) ? parts : [parts]).map((p) => (typeof p === 'string' ? chip(p) : p.h || chip(p.t, p.c))).join('');
+
+// A Malaysian number as typed ("012-345 6789") with tap-to-call and WhatsApp links (+60 added when it starts with 0).
+function phoneLinks(phone) {
+  const digits = String(phone).replace(/\D/g, '');
+  if (!digits) return [];
+  const intl = String(phone).trim().startsWith('+') || digits.startsWith('60') ? digits : digits.startsWith('0') ? '60' + digits.slice(1) : digits;
+  return [{ h: '<a class="phone-link" href="tel:+' + intl + '">' + esc(phone) + '</a>' }, { h: '<a class="chip phone-wa" href="https://wa.me/' + intl + '" target="_blank" rel="noopener">WhatsApp</a>' }];
+}
 
 function group(kind, title, rows) {
   if (!rows.length) return '';
@@ -111,13 +119,14 @@ const prettyTime = (hhmm) => {
   return Number.isFinite(h) ? ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm') : '';
 };
 
-// g = { m: 'pickup' | 'delivery', d: date, tm: time, a: address, nm: name }
+// g = { m: 'pickup' | 'delivery', d: date, tm: time, a: address, ph: phone, nm: name }
 function whenGroup(g) {
   if (!g || typeof g !== 'object') return '';
   const delivery = g.m === 'delivery';
   const rows = [['Method', [{ t: delivery ? '🚗 Delivery' : '🏠 Self pickup', c: delivery ? '#5b3a85' : '#a72d52' }]]];
   if (g.d) rows.push([delivery ? 'Deliver on' : 'Pickup on', [{ t: prettyDate(g.d, true), c: '#fbe3ea' }, ...(g.tm ? [{ t: prettyTime(g.tm), c: '#fbe3ea' }] : [])]]);
   if (delivery && g.a) rows.push(['Address', [g.a]]);
+  if (g.ph) rows.push(['Phone', phoneLinks(g.ph)]);
   if (g.nm) rows.push(['Name', [g.nm]]);
   return group('g-when', delivery ? 'Delivery details' : 'Pickup details', rows);
 }

@@ -93,7 +93,8 @@
 
   // Empty request fields leave blank lines behind; keep at most one blank line in a row.
   const tidy = (text) => String(text).replace(/\n[ \t]*(?:\n[ \t]*){2,}/g, '\n\n').trim();
-  const chatUrl = (text) => 'https://wa.me/' + NUMBER + '?text=' + encodeURIComponent(tidy(text));
+  // api.whatsapp.com directly: the wa.me redirect turns emoji such as 🎂 into "�".
+  const chatUrl = (text) => 'https://api.whatsapp.com/send?phone=' + NUMBER + '&text=' + encodeURIComponent(tidy(text));
 
   function open(text) {
     const win = window.open(chatUrl(text), '_blank'); // "noopener" would hide whether it opened
@@ -130,6 +131,8 @@
 .wa-field input,.wa-field textarea{width:100%;font:inherit;font-weight:600;padding:10px 12px;border-radius:12px;border:1.5px solid #e3c3cb;background:#fff;color:inherit}
 .wa-field textarea{resize:vertical;min-height:72px}
 .wa-row{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.wa-row-even{grid-template-columns:1fr 1fr}
+@media (max-width:380px){.wa-row-even{grid-template-columns:1fr}}
 .wa-dialog form .button{justify-content:center;width:100%;margin-top:4px}
 .wa-small{font-size:.8rem!important;color:#7a5a55;text-align:center;margin:0!important}`;
 
@@ -176,7 +179,10 @@
               <label class="wa-field"><span>Time <small>(optional)</small></span><input type="time" name="tm" value="${escapeHtml(v.tm || '')}"></label>
             </div>
             <label class="wa-field" data-wa-address><span>Delivery address</span><textarea name="a" rows="3" maxlength="300" autocomplete="street-address" placeholder="House no., street, area, postcode">${escapeHtml(v.a || '')}</textarea></label>
-            <label class="wa-field"><span>Your name <small>(optional)</small></span><input name="nm" maxlength="60" autocomplete="name" value="${escapeHtml(v.nm || '')}"></label>
+            <div class="wa-row wa-row-even">
+              <label class="wa-field"><span>Phone number</span><input name="ph" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="012-345 6789" value="${escapeHtml(v.ph || '')}" required></label>
+              <label class="wa-field"><span>Your name <small>(optional)</small></span><input name="nm" maxlength="60" autocomplete="name" value="${escapeHtml(v.nm || '')}"></label>
+            </div>
             <p class="error-text" role="alert" hidden></p>
             <button type="submit" class="button primary">Send to iimoo on WhatsApp</button>
             <p class="wa-small">iimoo replies to confirm the date, price and any delivery fee. Nothing is charged here.</p>
@@ -193,11 +199,13 @@
         form.addEventListener('submit', (event) => {
           event.preventDefault();
           const error = form.querySelector('.error-text');
-          const values = { m: form.m.value, d: form.d.value, tm: form.tm.value, a: form.m.value === 'delivery' ? form.a.value.trim() : '', nm: form.nm.value.trim() };
+          const values = { m: form.m.value, d: form.d.value, tm: form.tm.value, a: form.m.value === 'delivery' ? form.a.value.trim() : '', ph: form.ph.value.trim(), nm: form.nm.value.trim() };
+          const digits = values.ph.replace(/\D/g, '');
           const problem = !values.d ? ['d', 'Please choose a date.'] : values.d < today ? ['d', 'Please choose today or a later date.']
-            : values.m === 'delivery' && values.a.length < 8 ? ['a', 'Please write the delivery address.'] : null;
+            : values.m === 'delivery' && values.a.length < 8 ? ['a', 'Please write the delivery address.']
+            : digits.length < 9 || digits.length > 15 ? ['ph', 'Please write your phone number, e.g. 012-345 6789.'] : null;
           if (problem) { error.textContent = problem[1]; error.hidden = false; form[problem[0]].focus(); return; }
-          try { localStorage.setItem(SAVED, JSON.stringify({ m: values.m, a: values.a || saved.a || '', nm: values.nm })); } catch { /* private mode */ }
+          try { localStorage.setItem(SAVED, JSON.stringify({ m: values.m, a: values.a || saved.a || '', ph: values.ph, nm: values.nm })); } catch { /* private mode */ }
           onSend(values);
         });
         if (!dialog.open) dialog.showModal();

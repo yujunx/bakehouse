@@ -63,3 +63,5 @@
 .g-notes h2 + h3 { margin-top: 0; }
 .note-list { display: grid; gap: 7px; margin: 0; padding-left: 1.3em; font-size: 1.02rem; font-weight: 700; line-height: 1.45; }
 .note-list li::marker { color: #6f9a4b; font-size: 1.15em; }
+.phone-link { color: var(--jam-dark); text-decoration: underline; text-underline-offset: 3px; }
+.phone-wa { --c: #1f9d55; text-decoration: none; }
