@@ -8,7 +8,7 @@
  *   s   3D cake spec (ai-cake/cake-spec.js): shown spinning, and turned into the details below
  *   r   [[label, value, hex?], ...] the cake details     n  [[heading, text], ...] notes
  */
-const VERSION = '20261207l';
+const VERSION = '20261207m';
 const KINDS = {
   mim: { label: 'Make It Mine', note: 'Picked from the iimoo gallery' },
   upload: { label: 'Bring Your Inspiration', note: 'Customer’s own inspiration photo' },
@@ -49,6 +49,15 @@ function group(kind, title, rows) {
     `<div><dt>${esc(label)}</dt><dd>${value(parts)}</dd></div>`).join('')}</dl></section>`;
 }
 
+// Notes as a bulleted list: every note, and every sentence or line inside one, gets its own point.
+const bullets = (text) => String(text || '').split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9“"'])/)
+  .map((line) => line.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+function notesGroup(sections) {
+  const parts = sections.filter(([, list]) => list.length).map(([heading, list]) =>
+    (heading ? '<h3>' + esc(heading) + '</h3>' : '') + '<ul class="note-list">' + list.map((line) => '<li>' + esc(line) + '</li>').join('') + '</ul>');
+  return parts.length ? '<section class="group g-notes"><h2>Notes</h2>' + parts.join('') + '</section>' : '';
+}
+
 // The 3D cake spec as readable rows, with every colour as a chip.
 function specGroups(spec, S) {
   const n = spec.tiers.length;
@@ -82,15 +91,15 @@ function specGroups(spec, S) {
     const where = spec.character ? 'on the cake board' : spec.text.placement === 'topper' ? 'on a topper' : spec.text.placement === 'front' ? 'on the side' + (n > 1 ? ' of tier ' + (spec.text.tier + 1) : '') : 'on top';
     words.push(['Words', [{ t: '“' + spec.text.content + '”', c: spec.text.color }, name(spec.text.color) + ' letters, ' + where]]);
   }
-  const notes = spec.notes.map((note) => ['', [note]]);
-  return group('g-cake', 'The cake', cake) + group('g-deco', 'Decorations', toppings) + group('g-words', 'Writing', words) + group('g-notes', 'Notes', notes);
+  const notes = [['', spec.notes.flatMap(bullets)]];
+  return group('g-cake', 'The cake', cake) + group('g-deco', 'Decorations', toppings) + group('g-words', 'Writing', words) + notesGroup(notes);
 }
 
 function senderGroups(order) {
   const isWords = ([label]) => /wording|writing/i.test(label);
   const rows = (order.r || []).map(([label, text, hex]) => [label, [hex ? { t: text, c: hex } : String(text)]]);
-  const notes = (order.n || []).filter(([, text]) => text).map(([heading, text]) => [heading, [text]]);
-  return group('g-cake', 'The cake', rows.filter((r) => !isWords(r))) + group('g-words', 'Writing', rows.filter(isWords)) + group('g-notes', 'Notes', notes);
+  const notes = (order.n || []).map(([heading, text]) => [heading, bullets(text)]);
+  return group('g-cake', 'The cake', rows.filter((r) => !isWords(r))) + group('g-words', 'Writing', rows.filter(isWords)) + notesGroup(notes);
 }
 
 const prettyDate = (iso, long = false) => {

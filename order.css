@@ -57,3 +57,9 @@
   .group { padding: 14px 14px 12px; }
   .group dl > div { grid-template-columns: 1fr; }
 }
+
+/* Notes: one bullet per point, so nothing is missed. */
+.g-notes h3 { margin: 10px 0 6px; color: var(--jam); font: 800 .78rem/1.2 var(--body); letter-spacing: .05em; text-transform: uppercase; }
+.g-notes h2 + h3 { margin-top: 0; }
+.note-list { display: grid; gap: 7px; margin: 0; padding-left: 1.3em; font-size: 1.02rem; font-weight: 700; line-height: 1.45; }
+.note-list li::marker { color: #6f9a4b; font-size: 1.15em; }
