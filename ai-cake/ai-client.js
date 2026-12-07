@@ -1,6 +1,7 @@
 // Turns a customer's words into a cake spec using an AI model (ILMU first, then free Gemini) through our own
 // /api/design-cake proxy, so the API key never reaches the browser. Falls back to the offline parser when no AI answers.
-import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt } from './cake-spec.js?v=20261207c';
+import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207d';
+import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207d';
 
 const endpoint = document.querySelector('meta[name="cake-ai-endpoint"]')?.content || '/api/design-cake';
 
@@ -11,6 +12,7 @@ Reply with ONE JSON object only, no markdown, using exactly this shape:
 {
   "name": "short cake name, max 5 words",
   "shape": ${SHAPES.map((s) => `"${s}"`).join(' | ')},
+  "character": null or { "name": "the character name", "model": one of [${CHARACTER_MODELS.map((s) => `"${s}"`).join(', ')}], "color": null or "#hex", "parts": [] or [{ "shape": one of [${CHARACTER_PARTS.map((s) => `"${s}"`).join(', ')}], "center": [x,y,z], "size": [halfWidth,halfHeight,halfDepth], "rotation": degrees about z, "color": "#hex" }] },
   "tiers": [ { "size": inches 4-14, "height": ${Object.keys(HEIGHTS).map((s) => `"${s}"`).join(' | ')}, "color": "#hex frosting colour",
                "pattern": { "type": ${PATTERNS.map((s) => `"${s}"`).join(' | ')}, "color": "#hex" },
                "border": { "type": ${BORDERS.map((s) => `"${s}"`).join(' | ')}, "color": "#hex" },
@@ -22,6 +24,10 @@ Reply with ONE JSON object only, no markdown, using exactly this shape:
 }
 
 Rules:
+- A request for a cake of or shaped like a cartoon, fictional character, or mascot is a sculpted cake. Set character instead of just giving a round cake its palette or putting the request in notes. Use a single tier only to record its size. Use character: null for standard cake shapes or for an explicitly requested character topper, figurine, or edible print on a tiered cake.
+- For Doraemon, Pikachu, Kirby, Hello Kitty, SpongeBob, and Minions, use their model identifier, default color null, and empty parts. Example: "a Doraemon cake" -> character {"name":"Doraemon","model":"doraemon","color":null,"parts":[]}. For any other character use model "custom" and build recognizable 3D geometry from 8–20 overlapping parts, including a body or large head as well as signature features, silhouette, and colors.
+- Custom sculpture coordinates: board at y=0; x left/right, y up, positive z forward. A typical body is an oval centered at [0,65,0] with size [43,65,32]; a head or ears may reach y=200. Keep most x and z between -70 and 70. Place facial details on the forward surface, draw limbs or ears as real volumes, and assign distinct colors to the recognizable features. Use blocks for boxy bodies and cones for spikes or horns. Render requested toppings and lettering as their separate fields.
+- For changes to a current character cake, preserve its parts and identity unless asked to change them. If the customer asks for a different character, model the new character from scratch. If a flavour is specified, record the exact flavour in notes.
 - tiers[0] is the BOTTOM tier. "floor", "layer", "level", "storey", "tingkat" and "lapis" all mean tier. "Second floor" means there are at least 2 tiers.
 - Default sizes: 1 tier [8]; 2 tiers [10, 7]; 3 tiers [11, 8, 5]; 4 tiers [12, 10, 8, 6]. Each tier must be at least 2 inches smaller than the one below.
 - "tier" in toppings and text is the index counted from the bottom (0 = bottom). Toppings go on the top tier unless the customer says otherwise.
@@ -44,6 +50,7 @@ Rules:
 const EXAMPLE_USER = 'I want 2 floor cake, banana on it, red dot on it, write "Happy Birthday Mum"';
 const EXAMPLE_REPLY = JSON.stringify({
   name: 'Banana birthday cake', shape: 'round',
+  character: null,
   tiers: [
     { size: 10, height: 'regular', color: '#fbf1e1', pattern: { type: 'dots', color: '#d7263d' }, border: { type: 'pearls', color: '#ffffff' }, drip: null },
     { size: 7, height: 'regular', color: '#fbf1e1', pattern: { type: 'dots', color: '#d7263d' }, border: { type: 'pearls', color: '#ffffff' }, drip: null }
@@ -82,11 +89,16 @@ export async function designCake(prompt, current) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'AI service returned ' + response.status);
-    const spec = normalizeSpec(extractJson(data.content));
+    const raw = extractJson(data.content);
+    const character = resolveCharacter(prompt, current?.character, raw.character);
+    const spec = normalizeSpec({ ...raw, character });
+    if (!character && asksForCharacter(prompt, current?.character?.name)) throw new Error('The AI did not return a character sculpture');
     return { spec, source: 'ai', provider: data.provider || 'ILMU', model: data.model };
   } catch (error) {
     console.warn('[cake-ai] Using the offline helper:', error.message);
-    return { spec: parsePrompt(prompt, current), source: 'offline', reason: error.name === 'AbortError' ? 'The AI took too long' : error.message };
+    const spec = parsePrompt(prompt, current);
+    return { spec, source: 'offline', needsCharacterDetails: !spec.character && asksForCharacter(prompt, current?.character?.name),
+      reason: error.name === 'AbortError' ? 'The AI took too long' : error.message };
   } finally {
     clearTimeout(timer);
   }

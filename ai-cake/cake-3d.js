@@ -5,7 +5,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { HEIGHTS } from './cake-spec.js?v=20261207c';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { HEIGHTS } from './cake-spec.js?v=20261207d';
+import { characterParts } from './characters.js?v=20261207d';
 
 const BEVEL = 0.32;
 // Bold digits for number candles, loaded once from the Three.js font set.
@@ -1002,15 +1004,15 @@ function centreFeature(spec, tierIndex) {
   return spec.toppings.some((t) => t.tier === tierIndex && (t.position === 'center' || FEATURES.includes(t.type) || (t.type === 'banana' && t.count === 1)));
 }
 
-function placeToppings(spec, tierInfo, tierIndex, root, flames) {
+function placeToppings(spec, tierInfo, tierIndex, root, flames, boardRadius = 0) {
   const items = spec.toppings.filter((t) => t.tier === tierIndex);
-  const textOnTop = spec.text && spec.text.placement === 'top' && spec.text.tier === tierIndex;
-  const hasTopper = spec.text?.placement === 'topper' && spec.text.tier === tierIndex;
+  const textOnTop = !boardRadius && spec.text && spec.text.placement === 'top' && spec.text.tier === tierIndex;
+  const hasTopper = !boardRadius && spec.text?.placement === 'topper' && spec.text.tier === tierIndex;
   const { top, outline } = tierInfo;
-  const radius = spec.tiers[tierIndex].size / 2;
+  const radius = boardRadius || spec.tiers[tierIndex].size / 2;
   // Lower tiers are mostly covered by the tier above, so only the outer ledge is free.
   const above = spec.tiers[tierIndex + 1];
-  const inner = above ? Math.min(radius - 0.6, above.size / 2 + 0.35) : 0;
+  const inner = boardRadius ? radius * 0.7 : above ? Math.min(radius - 0.6, above.size / 2 + 0.35) : 0;
   const ledge = above ? (inner + radius - 0.25) / 2 / radius : null;
   const random = rand(tierIndex * 97 + 13);
   const add = (object, item) => {
@@ -1035,7 +1037,8 @@ function placeToppings(spec, tierInfo, tierIndex, root, flames) {
       for (let i = 0; i < amount; i += 1) {
         const p = outline[Math.floor(random() * outline.length)];
         const k = Math.sqrt(minK * minK + random() * (0.88 * 0.88 - minK * minK));
-        if (textOnTop && Math.abs(p.x * k) < radius * 0.62 && Math.abs(p.y * k) < radius * 0.3) continue;
+        if ((textOnTop && Math.abs(p.x * k) < radius * 0.62 && Math.abs(p.y * k) < radius * 0.3) ||
+          (boardRadius && spec.text && -p.y * k > radius * 0.61 && Math.abs(p.x * k) < radius * 0.48)) continue;
         const position = toWorld(new THREE.Vector2(p.x * k, p.y * k), top + (leaf ? 0.05 + random() * 0.04 : 0.04));
         const quaternion = new THREE.Quaternion().setFromEuler(leaf ? new THREE.Euler(-Math.PI / 2 + (random() - 0.5) * 0.5, (random() - 0.5) * 0.4, random() * Math.PI) : new THREE.Euler(Math.PI / 2, 0, random() * Math.PI));
         const scale = leaf ? new THREE.Vector3(0.6 + random() * 0.8, 0.4 + random() * 0.7, 1) : new THREE.Vector3(1, 1, 1).multiplyScalar(item.type === 'sprinkles' ? 1 : 1.4);
@@ -1047,11 +1050,11 @@ function placeToppings(spec, tierInfo, tierIndex, root, flames) {
       continue;
     }
     const feature = FEATURES.includes(item.type) || (item.type === 'banana' && item.count === 1 && item.position !== 'ring');
-    if (!above && (item.position === 'center' || feature)) centreItems.push(item);
+    if (!above && !boardRadius && (item.position === 'center' || feature)) centreItems.push(item);
     else for (let i = 0; i < item.count; i += 1) ringItems.push(item);
   }
   // With nothing else in the middle, a single topping on the top tier becomes the centrepiece.
-  if (!above && !centreItems.length && !textOnTop && !hasTopper && ringItems.length === 1) centreItems.push(ringItems.pop());
+  if (!above && !boardRadius && !centreItems.length && !textOnTop && !hasTopper && ringItems.length === 1) centreItems.push(ringItems.pop());
 
   if (hasTopper) root.add(topper(spec.text, top, radius));
 
@@ -1098,10 +1101,10 @@ function placeToppings(spec, tierInfo, tierIndex, root, flames) {
     const longest = Math.max(...queues.map((q) => q.length));
     queues.forEach((q) => { if (q.length && q.length >= longest - 1) ringItems.push(q.pop()); });
   }
-  const ringScale = ledge || (textOnTop ? 0.8 : centreItems.length ? 0.74 : 0.66);
+  const ringScale = boardRadius ? 0.84 : ledge || (textOnTop ? 0.8 : centreItems.length ? 0.74 : 0.66);
   const capacity = Math.max(3, Math.floor((Math.PI * 2 * radius * ringScale) / 1.05));
   // Writing on top (or a narrow ledge) leaves room for one ring only, so extra items squeeze onto it at a smaller size.
-  const oneRing = Boolean(ledge || textOnTop);
+  const oneRing = Boolean(boardRadius || ledge || textOnTop);
   const rings = oneRing ? [ringItems.slice(0, capacity * 2)] : [ringItems.slice(0, capacity), ringItems.slice(capacity, capacity + Math.floor(capacity * 0.5))];
   const squeeze = oneRing ? Math.min(1, Math.sqrt(capacity / ringItems.length)) : ringItems.length > capacity * 1.2 ? 0.8 : 1;
   const itemScale = Math.min(1, ledge ? (radius - inner) / 1.6 : radius / 3) * squeeze;
@@ -1119,8 +1122,8 @@ function placeToppings(spec, tierInfo, tierIndex, root, flames) {
     }
     const k = ringIndex ? ringScale * 0.5 : ringScale;
     list.forEach((item, i) => {
-      // Spread items evenly around the ring, starting at the front.
-      const t = (i / list.length + ringIndex * 0.08 + 0.25) % 1;
+      // Leave the front of a sculpture's board open for the inscription.
+      const t = (boardRadius ? .88 + (i / Math.max(1, list.length - 1)) * .72 : i / list.length + ringIndex * 0.08 + 0.25) % 1;
       const p = outline[Math.floor(t * outline.length) % outline.length];
       const object = BUILDERS[item.type](item.color, item);
       const position = toWorld(new THREE.Vector2(p.x * k, p.y * k), top);
@@ -1185,14 +1188,62 @@ function writing(spec, tiers) {
   return mesh;
 }
 
+function cakeBoard(radius) {
+  const board = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.35, 72), glossy('#e9cf98', 0.35, { metalness: 0.25 }));
+  board.position.y = 0.175;
+  board.receiveShadow = true;
+  board.castShadow = true;
+  return board;
+}
+
+function buildCharacterCake(spec, root, flames) {
+  const figure = new THREE.Group();
+  figure.name = 'character-sculpture';
+  const scale = spec.tiers[0].size / 128;
+  const materials = new Map();
+  for (const { shape, center, size, rotation, color } of characterParts(spec.character)) {
+    const [x, y, z] = size.map((value) => value * scale);
+    let geometry;
+    if (shape === 'block') geometry = new RoundedBoxGeometry(2 * x, 2 * y, 2 * z, 4, Math.min(x, y, z) * .52);
+    else if (shape === 'cone') {
+      geometry = new THREE.CylinderGeometry(x * .1, x, 2 * y, 24);
+      geometry.scale(1, 1, z / x);
+    } else {
+      geometry = new THREE.SphereGeometry(1, 32, 20);
+      geometry.scale(x, y, z);
+    }
+    if (!materials.has(color)) materials.set(color, frosting(color));
+    const mesh = new THREE.Mesh(geometry, materials.get(color));
+    mesh.position.set(...center.map((value) => value * scale));
+    mesh.rotation.z = THREE.MathUtils.degToRad(rotation);
+    mesh.castShadow = mesh.receiveShadow = true;
+    figure.add(mesh);
+  }
+  const bounds = new THREE.Box3().setFromObject(figure);
+  figure.position.y = 0.35 - bounds.min.y;
+  const front = Math.max(0, bounds.max.z);
+  const extent = Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, front);
+  const radius = Math.max(spec.tiers[0].size / 2 + 1.3, extent + 1.15, front + (spec.text ? 2.05 : 1.15));
+  root.add(cakeBoard(radius), figure);
+  placeToppings(spec, { top: .35, outline: outlinePoints('round', radius) }, 0, root, flames, radius);
+  if (spec.text) {
+    const width = Math.min(6, radius * 1.05);
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(width, 1.3),
+      decal(textTexture(spec.text.content, spec.text.color, { width: 1024, height: 300, background: '#fff9ee' })));
+    plaque.rotation.x = -Math.PI / 2;
+    plaque.position.set(0, .36, radius - 1.05);
+    root.add(plaque);
+  }
+  root.userData = { ...root.userData, height: bounds.max.y - bounds.min.y + .35, radius, flames, headroom: 1.3 };
+  return root;
+}
+
 export function buildCake(spec) {
   const root = new THREE.Group();
   const flames = [];
+  if (spec.character) return buildCharacterCake(spec, root, flames);
   const bottom = spec.tiers[0].size / 2;
-  // Cake board
-  const board = new THREE.Mesh(new THREE.CylinderGeometry(bottom + 1.3, bottom + 1.3, 0.35, 72), glossy('#e9cf98', 0.35, { metalness: 0.25 }));
-  board.position.y = 0.175; board.receiveShadow = true; board.castShadow = true;
-  root.add(board);
+  root.add(cakeBoard(bottom + 1.3));
   let base = 0.35;
   const tiers = spec.tiers.map((tier, index) => {
     const info = buildTier(spec, tier, index, base);

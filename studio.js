@@ -113,7 +113,7 @@
   const paths = {
     gallery: { title: 'Make It Mine', action: 'Browse cakes', image: 'path-gallery.png', description: 'Pick a favourite from the sample gallery and make it your own.', steps: [['', 'Pick a cake'], ['details', 'Make it yours'], ['review', 'Review']] },
     upload: { title: 'Bring Your Inspiration', action: 'Bring a photo', image: 'path-upload.png', description: 'Share a cake photo and tell us which details you love.', steps: [['', 'Add a photo'], ['details', 'Make it yours'], ['review', 'Review']] },
-    build: { title: 'Dream It, Build It', action: 'Start designing', image: 'path-build.png', description: 'Answer a few questions and the assistant will design a cake for you.', steps: [['', 'Questions'], ['design', 'Your design'], ['notes', 'Finishing touches'], ['review', 'Review']] }
+    build: { title: 'Dream It, Build It', action: 'Start designing', image: 'path-build.png', description: 'Answer a few questions or describe your idea directly. See your cake in 3D.', steps: [['', 'Cake idea'], ['decorate', 'Decorate'], ['notes', 'Finishing touches'], ['review', 'Review']] }
   };
 
   const defaultFoundation = {
@@ -125,7 +125,7 @@
     path, ...defaultFoundation, color: path === 'build' ? 'pink' : 'vanilla',
     reference: null, file: null, items: [], history: [], selected: null, category: 'Fruit', camera: { ...defaultCamera },
     original: '', refined: '', helper: null, designPrompt: '', visited: new Set(['']), seenHint: false,
-    guideAnswers: {}, guideIndex: 0, guidedPlan: null
+    guideAnswers: {}, guideIndex: 0
   });
 
   const drafts = Object.fromEntries(Object.keys(paths).map((key) => [key, initialDraft(key)]));
@@ -323,17 +323,17 @@
     const parent = step ? href(draft.path, list[list.findIndex(([id]) => step === id) - 1]?.[0]) : '#start';
     return `<div class="journey-rail">
       <a class="text-link back-link" href="${parent}">${icon('back')} <span>${step ? 'Back' : 'All starting points'}</span></a>
-      <nav aria-label="Cake request progress"><ol class="steps">${list.map(([id, name], index) => {
+      ${draft.path === 'build' && !step ? '' : `<nav aria-label="Cake request progress"><ol class="steps">${list.map(([id, name], index) => {
         const currentStep = id === step;
         const visited = draft.visited.has(id);
         const done = index < list.findIndex(([phase]) => phase === step);
         return `<li>${visited ? '<a href="' + href(draft.path, id) + '"' + (currentStep ? ' aria-current="step"' : '') + '>' : '<span class="future">' }<b>${done ? icon('check') : index + 1}</b><span>${name}</span>${visited ? '</a>' : '</span>'}</li>`;
-      }).join('')}</ol></nav>
+      }).join('')}</ol></nav>`}
     </div>`;
   }
 
   function sheet(draft, title, description, body) {
-    return `<div class="shell workspace">${rail(draft, route.step === 'decorate' ? 'design' : route.step)}<div class="workspace-heading">
+    return `<div class="shell workspace">${rail(draft, route.step)}<div class="workspace-heading">
       <h1 id="page-title" tabindex="-1">${title}</h1>${description ? '<p>' + description + '</p>' : ''}
       </div>${body}</div>`;
   }
@@ -478,10 +478,10 @@
   }
 
   function guidedView(draft) {
-    const questions = CakeServices.guidedQuestions(draft.guideAnswers);
+    const questions = CakeServices.guidedQuestions();
     const question = questions[draft.guideIndex];
     const answer = draft.guideAnswers[question.key] || '';
-    return sheet(draft, 'Let’s design your cake', '', `<form class="guide-card" id="cake-guide">
+    return sheet(draft, 'Dream It, Build It', 'Answer a few questions to draft your prompt, or go straight to the 3D builder.', `<form class="guide-card" id="cake-guide">
       <p class="guide-progress">Question ${draft.guideIndex + 1} of ${questions.length}</p>
       <h2 id="guide-question" tabindex="-1">${question.title}</h2>
       ${question.label ? `<label class="visually-hidden" for="guide-answer">${question.label}</label>
@@ -492,26 +492,10 @@
       </fieldset>`}
       <div class="guide-actions">
         ${draft.guideIndex ? '<button type="button" class="text-link" data-action="guide-back">' + icon('back') + ' Previous question</button>' : ''}
-        <button type="submit" class="button primary">${labelIcon(question.key === 'message' ? 'Design my cake' : 'Next question', 'arrow')}</button>
-      </div>
-      <div class="guide-skip">
-        <p><strong>Know what you want?</strong> Skip the questions, describe the whole cake in your own words and see it in 3D.</p>
-        <button type="button" class="button secondary" data-action="skip-to-ai">${labelIcon('Skip to the AI 3D builder', 'sparkle')}</button>
+        <button type="submit" class="button primary">${labelIcon(question.key === 'message' ? 'Use my answers in 3D builder' : 'Next question', 'arrow')}</button>
+        <a class="button secondary" href="ai-cake.html">${labelIcon('Skip to 3D builder', 'sparkle')}</a>
       </div>
     </form>`);
-  }
-
-  function guidedDesignView(draft) {
-    return sheet(draft, 'Your cake design', 'Turn the cake to see it from different angles.', `<div class="split-layout studio-layout">
-      <div class="preview-column">${preview(draft)}</div>
-      <div class="guide-card">
-        <h2>${escape(draft.guidedPlan.name)}</h2>
-        <p>${escape(draft.guideAnswers.idea)}</p>
-        <dl class="request-list"><div><dt>Shape</dt><dd>${draft.shape}</dd></div><div><dt>Size</dt><dd>${draft.size} inches</dd></div><div><dt>Flavour</dt><dd>${draft.flavour}</dd></div></dl>
-        <button type="button" class="text-link" data-action="guide-edit">${icon('edit')} Change my answers</button>
-        ${journeyButtons('#build/notes', '', 'Continue to my request')}
-      </div>
-    </div>`);
   }
 
   function crepeView() {
@@ -653,7 +637,7 @@
 
   function getRequest(draft) {
     return {
-      path: draft.path, designIdea: draft.guidedPlan ? draft.guideAnswers.idea : '',
+      path: draft.path,
       reference: draft.path === 'gallery' ? refFor(draft).name : draft.file?.name,
       shape: draft.path === 'upload' ? '' : draft.shape,
       size: draft.size, flavour: draft.flavour, frosting: colorFor(draft).name, decorations: decorationList(draft),
@@ -737,8 +721,8 @@
       document.title = 'iimoo Bakehouse · Custom Cake Studio';
       return;
     }
-    let step = paths[path].steps.some(([id]) => id === stepName) || (path === 'build' && stepName === 'decorate') ? stepName : '';
-    if (step === 'design' && !draft.guidedPlan) step = '';
+    let step = paths[path].steps.some(([id]) => id === stepName) ? stepName : '';
+    if (path === 'build' && stepName === 'design') step = 'decorate';
     if ((path === 'gallery' && !draft.reference) || (path === 'upload' && !draft.file)) step = '';
     route = { path, step };
     draft.visited.add(step);
@@ -749,7 +733,6 @@
     else if (path === 'gallery') view.innerHTML = step === 'details' ? detailsView(draft) : galleryView(draft);
     else if (path === 'upload') view.innerHTML = step === 'details' ? detailsView(draft) : uploadView(draft);
     else if (step === 'decorate') view.innerHTML = decorateView(draft);
-    else if (step === 'design') view.innerHTML = guidedDesignView(draft);
     else if (step === 'notes') view.innerHTML = notesView(draft);
     else view.innerHTML = guidedView(draft);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1034,10 +1017,10 @@
     if (event.target.id !== 'cake-guide') return;
     event.preventDefault();
     const draft = current();
-    const questions = CakeServices.guidedQuestions(draft.guideAnswers);
+    const questions = CakeServices.guidedQuestions();
     const question = questions[draft.guideIndex];
     const answer = String(new FormData(event.target).get('answer') || '').trim();
-    if (!answer && question.key !== 'message') {
+    if (!answer && question.key === 'idea') {
       const input = event.target.elements.answer;
       input.setCustomValidity('Tell us a little about the cake first.');
       input.reportValidity();
@@ -1049,10 +1032,7 @@
       draft.guideIndex++;
       return showGuideQuestion();
     }
-    const plan = CakeServices.guidedDesign(draft.guideAnswers);
-    Object.assign(draft, defaultFoundation, plan.changes, { guidedPlan: plan, camera: { yaw: 0, pitch: 55 }, selected: null, history: [] });
-    draft.items = plannedDecorations(draft, plan).map((item) => ({ ...item, id: ++nextId }));
-    go('build', 'design');
+    location.href = 'ai-cake.html#prompt=' + encodeURIComponent(CakeServices.guidedPrompt(draft.guideAnswers));
   });
 
   function confirmReset(draft) {
@@ -1197,27 +1177,6 @@
     if (action === 'guide-back') {
       draft.guideIndex--;
       return showGuideQuestion();
-    }
-    if (action === 'skip-to-ai') {
-      // Carry over everything answered so far (and what is typed on this question) as one description.
-      const form = target.closest('form');
-      const typed = String(new FormData(form).get('answer') || '').trim();
-      const question = CakeServices.guidedQuestions(draft.guideAnswers)[draft.guideIndex];
-      const a = { ...draft.guideAnswers, ...(typed ? { [question.key]: typed } : {}) };
-      const prompt = [
-        a.idea,
-        a.shape && a.shape.toLowerCase() + ' cake',
-        a.size && a.size.replace(' inches', ' inch'),
-        a.colour && a.colour !== 'Choose for me' && a.colour.toLowerCase() + ' frosting',
-        a.flavour && a.flavour.toLowerCase() + ' flavour',
-        a.message && 'write "' + a.message.replace(/"/g, '') + '"'
-      ].filter(Boolean).join(', ');
-      location.href = 'ai-cake.html' + (prompt ? '#prompt=' + encodeURIComponent(prompt) : '');
-      return;
-    }
-    if (action === 'guide-edit') {
-      draft.guideIndex = 0;
-      return go('build');
     }
     if (clearFrosting) {
       if (route.step === 'decorate') remember(draft, foundationSnapshot(draft));
@@ -1427,7 +1386,7 @@
       return;
     }
     if (field.closest('.mim')) return; // Make It Mine controls are handled in make-it-mine.js
-    if (!field.matches('input[type="radio"]')) return;
+    if (!field.matches('input[type="radio"]') || field.name === 'answer') return;
     if (field.name === 'color' && route.step === 'decorate') remember(draft, foundationSnapshot(draft));
     draft[field.name] = field.name === 'size' ? Number(field.value) : field.value;
     if (draft.path === 'build' && field.name === 'shape') {

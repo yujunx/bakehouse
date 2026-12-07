@@ -32,7 +32,11 @@ The **Make It Mine** pathway browses 463 of iimoo's own cake photos, sorted by h
 
 ## Describe a cake, see it in 3D (`ai-cake.html`)
 
+**Dream It, Build It** opens this same builder. Finish the guided questions to fill in an editable prompt, or choose **Skip to 3D builder** to start with a blank prompt.
+
 Customers type the cake they want in English, Bahasa Malaysia or Manglish. For example: *3 tier cake, banana on it, red dots on the second floor, write "Happy Birthday Mum"*. The page builds the cake in 3D so they can turn it all the way round, zoom in, save a picture and send it to the baker on WhatsApp. They can keep changing it in plain words ("make the top tier blue", "add 3 candles", "remove the dots") and undo any change.
+
+Try *a sculpted Doraemon birthday cake*. Doraemon, Pikachu, Kirby, Hello Kitty, SpongeBob and Minions have built-in sculpted models. The AI can describe other characters as custom 3D shapes. When the service is unavailable, you can still describe features, such as *a purple cartoon monster with one eye and horns*.
 
 The whole design is stored in the page link (`#design=…`). When a customer shares the link, the baker opens the same 3D cake instead of guessing from a chat message.
 
@@ -41,6 +45,7 @@ How it works:
 1. `ai-cake/ai-client.js` sends the prompt to **ILMU** (YTL AI Labs, model `ilmu-glm-5.3`) through our own `/api/design-cake` endpoint, so the API key never reaches the browser. If ILMU has no key or fails, the endpoint asks **Google Gemini** instead. On the free tier it tries `gemini-4-hydrogen`, then `gemini-3.8-flash` (about 20 requests a day each), then `gemini-3.5-flash-lite` (about 500 a day, fastest). The AI replies with a small JSON cake description: tiers, colours, finish, side pattern, border, drip, toppings and writing.
 2. `ai-cake/cake-spec.js` checks and cleans that JSON. If no AI can be reached, a built-in reader handles common English and Malay requests instead (typos included), so the page always works.
 3. `ai-cake/cake-3d.js` builds the cake with Three.js from simple shapes:
+   - **Characters:** recognizable sculpted bodies and features built from 3D volumes. The cake board holds optional toppings and writing.
    - **Tiers:** 1–4, in round, square, heart or rectangle (sheet cake) shapes. "Bento" gives one 4" lunchbox cake.
    - **Finishes and side patterns:** buttercream, semi-naked, pearl shimmer, mirror glaze or marble; dots, stripes, stars, hearts, vintage swags or confetti
    - **Borders, glaze and wraps:** pearl or vintage shell piping, drip glaze, ombré fade, ribbon band with a bow, and a KitKat wall

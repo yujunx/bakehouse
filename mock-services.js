@@ -268,39 +268,22 @@
     };
   }
 
-  function guidedQuestions(answers) {
-    const theme = answers.idea ? suggestDesign(answers.idea) : null;
+  function guidedQuestions() {
     return [
-      { key: 'idea', title: 'What are we celebrating, or what should the cake look like?', label: 'Your occasion or theme', placeholder: 'A Pokémon-inspired birthday, a vintage anniversary cake…', maxLength: 120, options: ['Cartoon birthday', 'Vintage celebration', 'Space adventure'] },
-      { key: 'shape', title: 'What shape feels right for your cake?', options: ['Round', 'Heart', 'Square'] },
-      { key: 'size', title: 'What size would you like?', options: ['4 inches', '6 inches', '8 inches', '10 inches'] },
-      { key: 'flavour', title: 'Which flavour should the baker use?', options: ['Vanilla', 'Chocolate', 'Strawberry', 'Matcha', 'Red velvet', 'Cookies and cream'] },
-      { key: 'colour', title: theme?.changes.customFrosting ? 'Should I use the colours from your theme?' : 'What frosting colour should I start with?', options: ['Choose for me', 'Pink', 'Blue', 'Green', 'Lavender', 'Yellow', 'Cream'] },
-      { key: 'detail', title: theme?.decorations.length ? 'How much of the theme should I add to the top?' : 'How decorated would you like the cake?', options: ['Lots of detail', 'A few accents', 'Keep it plain'] },
-      { key: 'message', title: 'Would you like something written on the cake?', label: 'Cake message (optional)', placeholder: 'Happy Birthday Alex', maxLength: 34 }
+      { key: 'idea', title: 'What should your cake look like?', label: 'Your cake idea', placeholder: 'A Doraemon cake or a vintage heart cake…', maxLength: 120, options: ['Doraemon cake', 'Vintage heart cake', 'Space adventure'] },
+      { key: 'size', title: 'What size would you like?', options: ['4 inches', '6 inches', '8 inches', '10 inches', 'Decide later'] },
+      { key: 'flavour', title: 'Which flavour should the baker use?', options: ['Vanilla', 'Chocolate', 'Strawberry', 'Matcha', 'Red velvet', 'Cookies and cream', 'Decide later'] },
+      { key: 'detail', title: 'Any colours or details to add?', label: 'Colours or details (optional)', placeholder: 'Pink frosting, gold stars, or an 18th birthday number candle…', maxLength: 160 },
+      { key: 'message', title: 'What should the cake say?', label: 'Cake message (optional)', placeholder: 'Happy Birthday Alex', maxLength: 34 }
     ];
   }
 
-  function guidedDesign(answers) {
-    const plan = suggestDesign(answers.idea);
-    const customColour = colourWords[answers.colour.toLowerCase()];
-    const available = plan.decorations.filter(({ kind }) => kind !== 'text');
-    // An age candle was asked for by name, so it stays even on a plain cake and comes first.
-    const ageCandle = available.find(({ kind, text }) => kind === 'candle' && text);
-    const others = available.filter((item) => item !== ageCandle);
-    const pieces = others.length ? others : ageCandle ? [] : [{ kind: 'rosette', text: '' }, { kind: 'pearls', text: '' }, { kind: 'heart', text: '' }];
-    const count = { 'Lots of detail': pieces.length, 'A few accents': 2, 'Keep it plain': 0 }[answers.detail];
-    const decorations = [...(ageCandle ? [ageCandle] : []), ...pieces.slice(0, count)];
-    if (answers.message) decorations.push({ kind: 'text', text: answers.message });
-    return {
-      name: plan.name,
-      changes: {
-        ...plan.changes,
-        ...(customColour ? { color: 'custom', customFrosting: customColour, topFrosting: '', trimFrosting: '' } : {}),
-        shape: answers.shape, size: Number.parseInt(answers.size, 10), flavour: answers.flavour
-      },
-      decorations
-    };
+  function guidedPrompt({ idea, size, flavour, detail, message }) {
+    return [
+      idea, size && size !== 'Decide later' && 'Size: ' + size,
+      flavour && flavour !== 'Decide later' && 'Flavour: ' + flavour,
+      detail, message && 'Write “' + message.replace(/[“”]/g, '"') + '”'
+    ].filter(Boolean).join('\n');
   }
 
   const CakeServices = Object.freeze({
@@ -308,7 +291,7 @@
     refine,
     suggestDesign,
     guidedQuestions,
-    guidedDesign,
+    guidedPrompt,
     async suggest({ original, context, answers, finish = false }) {
       await pause(460);
       if (!answers) return { questions: questions(original, context) };

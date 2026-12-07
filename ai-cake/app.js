@@ -1,6 +1,6 @@
-import { CakeViewer } from './cake-3d.js?v=20261207c';
-import { designCake } from './ai-client.js?v=20261207c';
-import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207c';
+import { CakeViewer } from './cake-3d.js?v=20261207d';
+import { designCake } from './ai-client.js?v=20261207d';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207d';
 
 // iimoo's WhatsApp number in international format without "+" (e.g. "60123456789").
 // Leave empty to let the customer pick the chat themselves.
@@ -40,14 +40,18 @@ function renderSummary() {
   els.design.hidden = false;
   els.name.textContent = spec.name;
   const total = spec.tiers.length;
-  const rows = [['Shape', spec.shape[0].toUpperCase() + spec.shape.slice(1) + ' · ' + total + (total === 1 ? ' tier' : ' tiers')]];
-  [...spec.tiers].reverse().forEach((tier, r) => {
-    const i = total - 1 - r;
-    const { name, detail } = describeTier(tier, i, total);
-    rows.push([name, swatch(tier.color) + escapeHtml(detail), true]);
-  });
-  rows.push(['Toppings', spec.toppings.length ? spec.toppings.map((t) => escapeHtml(describeTopping(t, total))).join('<br>') : 'None', true]);
-  rows.push(['Writing', spec.text ? escapeHtml(describeText(spec.text, total)) : 'None', true]);
+  const rows = spec.character
+    ? [['Shape', spec.character.name + ' sculpture'], ['Cake size', spec.tiers[0].size + ' inches']]
+    : [['Shape', spec.shape[0].toUpperCase() + spec.shape.slice(1) + ' · ' + total + (total === 1 ? ' tier' : ' tiers')]];
+  if (!spec.character) {
+    [...spec.tiers].reverse().forEach((tier, r) => {
+      const i = total - 1 - r;
+      const { name, detail } = describeTier(tier, i, total);
+      rows.push([name, swatch(tier.color) + escapeHtml(detail), true]);
+    });
+  }
+  rows.push(['Toppings', spec.toppings.length ? spec.toppings.map((t) => escapeHtml(describeTopping(t, total, Boolean(spec.character)))).join('<br>') : 'None', true]);
+  rows.push(['Writing', spec.text ? escapeHtml(spec.character ? '“' + spec.text.content + '” on the cake board' : describeText(spec.text, total)) : 'None', true]);
   els.list.innerHTML = rows.map(([term, value, html]) => '<div><dt>' + term + '</dt><dd>' + (html ? value : escapeHtml(value)) + '</dd></div>').join('');
   els.notes.hidden = !spec.notes.length;
   els.notes.innerHTML = spec.notes.length ? '<li class="notes-title">For the baker (not shown in 3D)</li>' + spec.notes.map((n) => '<li>' + escapeHtml(n) + '</li>').join('') : '';
@@ -61,6 +65,7 @@ function renderSummary() {
 function show(next, { keepView = true } = {}) {
   spec = next;
   viewer?.setSpec(spec, { keepView });
+  $('viewer').setAttribute('aria-label', spec.character ? '3D preview of ' + spec.character.name + ' sculpture' : '3D cake preview');
   renderSummary();
   window.history.replaceState(null, '', '#design=' + encodeSpec(spec));
 }
@@ -80,18 +85,24 @@ function setBusy(busy) {
 els.form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const prompt = els.prompt.value.trim();
-  if (!prompt) return;
+  if (!prompt || els.submit.disabled) return;
   setBusy(true);
   els.source.textContent = '';
   const result = await designCake(prompt, spec);
   setBusy(false);
+  if (result.needsCharacterDetails) {
+    els.source.textContent = 'Describe a few of the character’s features, such as its colour, body shape, ears or eyes.';
+    els.prompt.focus();
+    return;
+  }
   if (spec) undoStack.push(spec);
-  show(result.spec, { keepView: Boolean(spec) });
+  show(result.spec, { keepView: Boolean(spec) && spec.character?.name === result.spec.character?.name });
   const online = result.source === 'ai';
   els.source.textContent = online ? '✦ Designed by ' + result.provider + ' AI' : 'Quick helper (AI offline)';
   els.source.title = online ? (result.model || '') : (result.reason || '');
   els.source.dataset.source = result.source;
   els.prompt.value = '';
+  if (matchMedia('(max-width: 900px)').matches) $('viewer').scrollIntoView({ block: 'start' });
 });
 
 els.prompt.addEventListener('keydown', (event) => {
@@ -111,6 +122,7 @@ els.startOver.addEventListener('click', () => {
   els.design.hidden = true;
   els.submit.textContent = 'Show my cake';
   els.source.textContent = '';
+  $('viewer').setAttribute('aria-label', '3D cake preview');
   viewer?.setSpec(emptySpec());
   els.prompt.focus();
 });
@@ -133,6 +145,11 @@ els.save.addEventListener('click', () => {
 });
 
 async function start() {
+  // Guided answers arrive as an editable draft. A direct visit opens an empty field.
+  const handed = location.hash.match(/^#prompt=(.+)$/)?.[1];
+  if (handed) {
+    try { els.prompt.value = decodeURIComponent(handed).slice(0, els.prompt.maxLength); } catch { /* ignore a broken link */ }
+  }
   try {
     viewer = new CakeViewer(document.getElementById('viewer'));
   } catch (error) {
@@ -149,19 +166,11 @@ async function start() {
   await Promise.race([document.fonts.load('italic 600 64px Fraunces'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const code = location.hash.match(/^#design=(.+)$/)?.[1];
   const shared = code && decodeSpec(code);
-  // "Dream It, Build It" can skip its questions and hand over what the customer already typed (#prompt=...).
-  const handed = location.hash.match(/^#prompt=(.+)$/)?.[1];
   if (shared) {
     document.getElementById('shared-banner').hidden = false;
     show(shared, { keepView: false });
   } else {
     viewer?.setSpec(emptySpec());
-    if (handed) {
-      let words = '';
-      try { words = decodeURIComponent(handed).slice(0, 500).trim(); } catch { /* ignore a broken link */ }
-      window.history.replaceState(null, '', location.pathname);
-      if (words) { els.prompt.value = words; els.form.requestSubmit(); }
-    }
   }
   window.__cake = { get spec() { return spec; }, viewer };
 }

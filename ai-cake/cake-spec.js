@@ -1,6 +1,8 @@
 // The cake "spec" is the contract between the AI and the 3D renderer.
 // The AI (or the offline parser) only ever produces this JSON; the renderer only ever reads it.
 
+import { characterForPrompt, characterTarget, normalizeCharacter } from './characters.js?v=20261207d';
+
 export const SHAPES = ['round', 'square', 'heart', 'rectangle'];
 export const HEIGHTS = { short: 3, regular: 4, tall: 5.5 };
 export const PATTERNS = ['none', 'dots', 'stripes', 'stars', 'hearts', 'swags', 'confetti'];
@@ -107,6 +109,7 @@ export function emptySpec() {
   return {
     name: 'Your cake',
     shape: 'round',
+    character: null,
     tiers: [{ size: 8, height: 'regular', color: DEFAULT_TIER_COLOR, pattern: { type: 'none', color: '#d7263d' }, border: { type: 'pearls', color: '#ffffff' }, drip: null, ombre: null, ribbon: null, wall: null, finish: 'buttercream' }],
     toppings: [],
     text: null,
@@ -119,9 +122,10 @@ export function normalizeSpec(raw) {
   const base = emptySpec();
   if (!raw || typeof raw !== 'object') return base;
   const notes = Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === 'string' && n.trim()).map((n) => n.trim().slice(0, 160)).slice(0, 6) : [];
+  const character = normalizeCharacter(raw.character);
   const rawShape = String(raw.shape || '').toLowerCase();
   const shape = pick(/rect|sheet|oblong|bento box/.test(rawShape) ? 'rectangle' : rawShape, SHAPES, 'round');
-  let tiers = Array.isArray(raw.tiers) && raw.tiers.length ? raw.tiers.slice(0, 4) : base.tiers;
+  let tiers = Array.isArray(raw.tiers) && raw.tiers.length ? raw.tiers.slice(0, character ? 1 : 4) : base.tiers;
   if (Array.isArray(raw.tiers) && raw.tiers.length > 4) notes.push('Customer asked for ' + raw.tiers.length + ' tiers; preview shows 4.');
   const sizes = defaultTierSizes(tiers.length);
   tiers = tiers.map((tier, index) => {
@@ -169,13 +173,14 @@ export function normalizeSpec(raw) {
     let placement = pick(rawText.placement, TEXT_PLACEMENTS, 'top');
     let tier = Number.isInteger(rawText.tier) ? clamp(rawText.tier, 0, tiers.length - 1) : (placement === 'front' ? 0 : tiers.length - 1);
     // Heart cakes have no flat front, so side writing moves to the top tier.
-    if (shape === 'heart' && placement === 'front') { placement = 'top'; tier = tiers.length - 1; }
+    if (character || (shape === 'heart' && placement === 'front')) { placement = 'top'; tier = tiers.length - 1; }
     if (placement !== 'front') tier = tiers.length - 1;
     text = { content: rawText.content.trim().replace(/\s+/g, ' ').slice(0, 40), placement, color: colorValue(rawText.color, '#8b2143'), tier };
   }
   return {
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 48) : base.name,
     shape,
+    character,
     tiers,
     toppings,
     text,
@@ -222,14 +227,15 @@ export function describeTier(tier, index, total) {
   return { name, detail: parts.join(' · ') };
 }
 
-export function describeTopping(item, total) {
-  const where = total > 1 ? (item.tier === total - 1 ? 'top tier' : item.tier === 0 ? 'bottom tier' : 'tier ' + (item.tier + 1)) : 'top';
+export function describeTopping(item, total, onBoard = false) {
+  const where = onBoard ? 'the cake board' : total > 1 ? (item.tier === total - 1 ? 'top tier' : item.tier === 0 ? 'bottom tier' : 'tier ' + (item.tier + 1)) : 'top';
+  const placement = !onBoard && item.position === 'center' ? ' in the centre of the ' : ' on ';
   if (item.type === 'number-candle') return 'number candle “' + item.label + '”' + (item.color ? ' (' + colorName(item.color) + ')' : '') + ' on ' + where;
   const amount = ['sprinkles', 'pearls', 'gold-leaf'].includes(item.type) ? '' : item.count + ' × ';
   const size = item.size === 'big' ? 'big ' : item.size === 'small' ? 'small ' : '';
   const label = TOPPINGS[item.type].label.toLowerCase();
   const name = item.count === 1 && amount ? singular(label) : label;
-  return amount + size + name +(item.color ? ' (' + colorName(item.color) + ')' : '') + (item.position === 'center' ? ' in the centre of the ' : ' on ') + where;
+  return amount + size + name + (item.color ? ' (' + colorName(item.color) + ')' : '') + placement + where;
 }
 
 export function describeText(text, total) {
@@ -239,13 +245,18 @@ export function describeText(text, total) {
 }
 
 export function orderText(spec, link) {
-  const lines = ['iimoo Bakehouse · 3D cake request', '', spec.name, 'Shape: ' + spec.shape + ', ' + spec.tiers.length + (spec.tiers.length === 1 ? ' tier' : ' tiers')];
-  spec.tiers.forEach((tier, i) => {
-    const { name, detail } = describeTier(tier, i, spec.tiers.length);
-    lines.push(name + ': ' + detail);
-  });
-  if (spec.toppings.length) lines.push('Toppings: ' + spec.toppings.map((t) => describeTopping(t, spec.tiers.length)).join('; '));
-  if (spec.text) lines.push('Writing: ' + describeText(spec.text, spec.tiers.length));
+  const lines = ['iimoo Bakehouse · 3D cake request', '', spec.name];
+  if (spec.character) {
+    lines.push('Shape: ' + spec.character.name + ' sculpture', 'Cake size: ' + inches(spec.tiers[0].size));
+  } else {
+    lines.push('Shape: ' + spec.shape + ', ' + spec.tiers.length + (spec.tiers.length === 1 ? ' tier' : ' tiers'));
+    spec.tiers.forEach((tier, i) => {
+      const { name, detail } = describeTier(tier, i, spec.tiers.length);
+      lines.push(name + ': ' + detail);
+    });
+  }
+  if (spec.toppings.length) lines.push('Toppings: ' + spec.toppings.map((t) => describeTopping(t, spec.tiers.length, Boolean(spec.character))).join('; '));
+  if (spec.text) lines.push('Writing: ' + (spec.character ? '“' + spec.text.content + '” on the cake board' : describeText(spec.text, spec.tiers.length)));
   if (spec.notes.length) lines.push('Notes: ' + spec.notes.join(' '));
   if (link) lines.push('', 'See it in 3D: ' + link);
   return lines.join('\n');
@@ -343,13 +354,41 @@ function tierReference(clause, total) {
 // Ways customers ask to take something off: "remove", "no", "delete", "take out", "get rid of", "buang", "cabut", "tak nak".
 const REMOVE_RE = '(?:no|without|remove|delete|take (?:away|out|off)|get rid of|tanpa|buang|cabut|keluarkan|tak nak|x nak)';
 
+export function resolveCharacter(prompt, current, proposed) {
+  const text = String(prompt).toLowerCase().replace(/[“"‘「][^”"’」]*[”"’」]/g, '');
+  const colour = text.match(new RegExp('\\b(' + COLOR_RE + ')\\s+(?:(?:main |base )?frosting|body|fondant)\\b'))?.[1]
+    || text.match(new RegExp('\\b(?:make (?:it|the body) |(?:body|frosting) colou?r[ :]+)(' + COLOR_RE + ')\\s*(?:[.!?]|$)'))?.[1]
+    || (/\b(?:cartoon|character|mascot|monster|robot|dragon)\b/.test(text) ? text.match(new RegExp('\\b(' + COLOR_RE + ')\\s+(?:cartoon|character|mascot|monster|robot|dragon)\\b'))?.[1] : null);
+  const paint = colorValue(colour, null);
+  const described = characterForPrompt(prompt, paint, current?.name);
+  if (described === null) return null;
+  const candidate = normalizeCharacter(proposed);
+  if (described && described.model !== 'custom') {
+    if (!paint && current?.model === described.model) return current;
+    return described;
+  }
+  const target = characterTarget(prompt, current?.name);
+  const changingCharacter = target && current && target.toLowerCase() !== current.name.toLowerCase();
+  if (candidate && !(changingCharacter && candidate.name === current.name)) return candidate;
+  if (described) return normalizeCharacter(described);
+  if (changingCharacter) return null;
+  if (paint && current && current.model !== 'custom') return { ...current, color: paint };
+  return current || null;
+}
+
 export function parsePrompt(prompt, current) {
   const spec = current ? JSON.parse(JSON.stringify(current)) : emptySpec();
   const source = String(prompt || '');
+  spec.character = resolveCharacter(source, spec.character);
+  const guidedFlavour = source.match(/^flavou?r:\s*([^\n.]{1,60})$/im)?.[1].trim();
+  if (guidedFlavour) spec.notes = [...(spec.notes || []), 'Requested flavour: ' + guidedFlavour + '.'];
+  const details = source.replace(/^flavou?r:[^\n]*(?:\n|$)/im, '');
   // Pull out the writing first so words inside it ("Happy Birthday Mum") are not read as instructions.
-  const quoted = source.match(/[“"'‘「]([^“”"'’」]{1,40})[”"'’」]/);
+  const guidedWriting = details.match(/^write “([^\n”]{1,40})”\s*$/im);
+  const quoted = guidedWriting || details.match(/[“"'‘「]([^“”"'’」]{1,40})[”"'’」]/);
   let lettering = quoted?.[1]?.trim();
-  let text = fixTypos(source.replace(/[“"'‘「][^“”"'’」]{1,40}[”"'’」]/g, ' qquoteq ').toLowerCase());
+  let text = fixTypos((guidedWriting ? details.replace(guidedWriting[0], 'write qquoteq') : details)
+    .replace(/[“"'‘「][^“”"'’」]{1,40}[”"'’」]/g, ' qquoteq ').toLowerCase());
   if (!lettering) {
     const unquoted = text.match(/\b(?:write|written|writing|words?|wording|says?|saying|tulis(?:kan)?|ayat|message)\b\s*(?:of|is|as|:|-)?\s*([a-z0-9 !&'’]{2,40}?)(?=$|[.,;]| on the | at the | in )/);
     const words = unquoted?.[1].trim().replace(/^(?:to|to say|to read|into)\s+/, '');
@@ -366,7 +405,7 @@ export function parsePrompt(prompt, current) {
   // "square chocolate cake" too: square and heart may have a few words before "cake" (round and love may not: "ribbon round the cake", "I love this cake").
   const shape = text.match(/\b(round|circle|bulat|square|segi empat|heart|love|hati)\b(?=[\s-]*(?:shape|shaped|cake|kek|bentuk))/)?.[1]
     || text.match(/\b(square|heart|hati)\b(?=[\s-]+(?:[a-z]+\s+){1,3}(?:cake|kek)\b)(?![\s-]+(?:shaped?\s+)?(?:toppers?|sprinkles?|candles?|cookies?|on|in|at)\b)/)?.[1]
-    || text.match(/\b(?:shape|bentuk)\s+(round|bulat|square|heart|hati)\b/)?.[1];
+    || text.match(/\b(?:shaped like|in the shape of|shape|bentuk)\s*:?\s*(?:(?:a|to)\s+)?(round|circle|bulat|square|heart|hati)\b/)?.[1];
   if (shape) spec.shape = /square|segi/.test(shape) ? 'square' : /heart|love|hati/.test(shape) ? 'heart' : 'round';
   if (/\b(?:rectangle|rectangular|oblong|sheet cake|segi empat tepat|long cake)\b/.test(text)) spec.shape = 'rectangle';
   // A bento (lunchbox) cake is one small 4" tier.
@@ -399,6 +438,8 @@ export function parsePrompt(prompt, current) {
     spec.tiers = sizes.map((size, i) => ({ ...JSON.parse(JSON.stringify(spec.tiers[i] || template)), size }));
     spec.toppings.forEach((t) => { t.tier = Math.min(t.tier, tierCount - 1); });
   }
+  const size = text.match(/\b(\d{1,2})[ -]?\s*(?:inch(?:es)?|inci)\b/);
+  if (size) spec.tiers[0].size = Number(size[1]);
   const total = spec.tiers.length;
   const everyTier = (fn) => spec.tiers.forEach(fn);
 
@@ -609,7 +650,7 @@ export function parsePrompt(prompt, current) {
     [/\b(?:eggless|no eggs?|halal|no alcohol|alcohol[\s-]*free|nut[\s-]*free|allerg(?:y|ies|ic)|vegan|gluten|less sugar|kurang manis)\b/, 'Customer has a dietary request. Please check it before baking.'],
     [/\b(?:tomorrow|today|tonight|esok|lusa|this (?:week|weekend|friday|saturday|sunday)|on \d{1,2}(?:st|nd|rd|th)?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|delivery|deliver|pick ?up|hantar|ambil)\b/, 'Customer mentioned a date, pickup or delivery. Please confirm it.']
   ];
-  for (const [rule, note] of NOTE_RULES) if (rule.test(text)) spec.notes = [...(spec.notes || []), note];
+  for (const [rule, note] of NOTE_RULES) if (rule.test(text) && !(spec.character && note.includes('figurine'))) spec.notes = [...(spec.notes || []), note];
 
   // Only treat "on the side / on top" as the writing's position when it follows the writing itself.
   const near = (where) => new RegExp('\\b(?:write|written|writing|words?|wording|text|lettering|message|tulis\\w*|tulisan|ayat|qquoteq)\\b[^.,;!?]{0,40}?(?:' + where + ')').test(text);
@@ -627,11 +668,12 @@ export function parsePrompt(prompt, current) {
   }
   // Name a new cake; after a change, rename it only if the old name was our own automatic one
   // (so removing the 19 candle no longer leaves "19th birthday cake"), never a name the AI chose.
-  if (!current || current.name === autoName(current)) spec.name = autoName(spec);
+  if (!current || spec.character?.model !== current.character?.model || current.name === autoName(current)) spec.name = autoName(spec);
   return normalizeSpec(spec);
 }
 
 function autoName(spec) {
+  if (spec.character) return spec.character.name + ' cake';
   const bits = [];
   if (spec.tiers.length > 1) bits.push(spec.tiers.length + '-tier'); else if (spec.shape !== 'round') bits.push(spec.shape);
   const garnish = ['sprinkles', 'pearls', 'gold-leaf', 'mint-leaf', 'candle', 'sparkler', 'balloon'];

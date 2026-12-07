@@ -11,7 +11,7 @@ function providers() {
   const list = [];
   if (process.env.ILMU_API_KEY) list.push({
     name: 'ILMU', url: 'https://api.ilmu.ai/v1/chat/completions', key: process.env.ILMU_API_KEY,
-    model: process.env.ILMU_MODEL || 'ilmu-glm-5.3', extra: { max_tokens: 1800 }
+    model: process.env.ILMU_MODEL || 'ilmu-glm-5.3', extra: { max_tokens: 3000 }
   });
   // Each free Gemini model has its own per-minute quota, so a busy or rate-limited model hands over to the next.
   if (process.env.GEMINI_API_KEY) for (const model of (process.env.GEMINI_MODEL || GEMINI_MODELS).split(',').map((m) => m.trim()).filter(Boolean)) list.push({

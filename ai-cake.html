@@ -9,8 +9,8 @@
   <meta name="cake-ai-endpoint" content="/api/design-cake">
   <title>Describe your cake · iimoo Bakehouse</title>
   <link rel="icon" href="assets/iimoo-logo.png" type="image/png">
-  <link rel="stylesheet" href="styles.css?v=20261207c">
-  <link rel="stylesheet" href="ai-cake/ai-cake.css?v=20261207c">
+  <link rel="stylesheet" href="styles.css?v=20261207d">
+  <link rel="stylesheet" href="ai-cake/ai-cake.css?v=20261207d">
   <script type="importmap">
     {
       "imports": {
@@ -19,7 +19,7 @@
       }
     }
   </script>
-  <script type="module" src="ai-cake/app.js?v=20261207c"></script>
+  <script type="module" src="ai-cake/app.js?v=20261207d"></script>
 </head>
 <body>
   <svg class="wordmark-filter" width="0" height="0" aria-hidden="true">
@@ -48,9 +48,8 @@
 
   <main id="main" tabindex="-1" class="shell ai-page">
     <div class="ai-intro">
-      <p class="ai-kicker">AI cake preview · English, BM or Manglish</p>
       <h1>Say it in words.<br><em>See it in 3D.</em></h1>
-      <p>Tell us the cake you want, like how many tiers, the toppings and the words on it. We'll build it in 3D so you can turn it all the way round before you send it to the baker.</p>
+      <p>Describe a sculpted character or tell us the shape, tiers and toppings you’d like. Use English, Bahasa Malaysia or Manglish.</p>
     </div>
 
     <div id="shared-banner" class="shared-banner" hidden>
@@ -58,27 +57,12 @@
     </div>
 
     <div class="ai-grid">
-      <section class="viewer-card" aria-label="3D cake preview">
-        <div id="viewer" class="viewer" role="img" aria-label="3D cake preview"></div>
-        <div id="viewer-loading" class="viewer-loading" hidden>
-          <span class="whisk-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span id="loading-text">Whisking up your cake…</span>
-        </div>
-        <p id="viewer-error" class="viewer-error" hidden>This browser couldn't open the 3D preview. Try Chrome, Edge or Safari.</p>
-        <div class="viewer-tools">
-          <button type="button" class="tool" id="spin" aria-pressed="true">360° spin</button>
-          <button type="button" class="tool" id="reset-view">Reset view</button>
-          <button type="button" class="tool" id="save-png">Save picture</button>
-        </div>
-        <p class="viewer-hint">Drag to turn · Scroll or pinch to zoom</p>
-      </section>
-
-      <section class="panel" aria-labelledby="prompt-title">
-        <form id="prompt-form" class="prompt-form">
+        <form id="prompt-form" class="prompt-form" aria-labelledby="prompt-title">
           <label id="prompt-title" for="prompt">Describe your cake</label>
           <textarea id="prompt" name="prompt" rows="4" maxlength="600" required
             placeholder="e.g. 3 tier cake, pink bottom tier, banana on top, red dots on the second tier, write “Happy Birthday Mum”"></textarea>
           <div class="examples" aria-label="Try an example">
+            <button type="button" class="chip" data-example="A sculpted Doraemon birthday cake with gold sprinkles">Doraemon cake</button>
             <button type="button" class="chip" data-example='I want a 3 tier cake, banana on it, red dots on the second floor, and write "Happy Birthday Mum"'>3 tiers + banana + red dots</button>
             <button type="button" class="chip" data-example='Kek 2 tingkat warna hijau pandan, ada strawberi atas, tulis "Selamat Hari Jadi Ayah"'>Bahasa Malaysia</button>
             <button type="button" class="chip" data-example='Heart shape pink cake with chocolate drip, 5 cherries and gold sprinkles, words "Love you" in white'>Heart + drip</button>
@@ -88,6 +72,21 @@
             <span id="source" class="source" aria-live="polite"></span>
           </div>
         </form>
+
+        <section class="viewer-card" aria-label="3D cake preview">
+          <div id="viewer" class="viewer" role="img" aria-label="3D cake preview"></div>
+          <div id="viewer-loading" class="viewer-loading" hidden>
+            <span class="whisk-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="loading-text">Whisking up your cake…</span>
+          </div>
+          <p id="viewer-error" class="viewer-error" hidden>This browser couldn't open the 3D preview. Try Chrome, Edge or Safari.</p>
+          <div class="viewer-tools">
+            <button type="button" class="tool" id="spin" aria-pressed="true">360° spin</button>
+            <button type="button" class="tool" id="reset-view">Reset view</button>
+            <button type="button" class="tool" id="save-png">Save picture</button>
+          </div>
+          <p class="viewer-hint">Drag to turn · Scroll or pinch to zoom</p>
+        </section>
 
         <div id="design" class="design" hidden>
           <div class="design-head">
@@ -104,7 +103,6 @@
           </div>
           <p class="fine-print">This is a preview. The baker will confirm the final design, price and date with you.</p>
         </div>
-      </section>
     </div>
   </main>
 
