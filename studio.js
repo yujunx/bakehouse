@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { icon, colors, frostingColor, frostingFinishes, frostingBorders, flavors, shapes, decorations, sweet, decoration, transform, cake, defaultCamera, onCake, miniCake, mascot, escape } = CakeArt;
+  const { icon, colors, frostingColor, frostingFinishes, frostingBorders, flavors, flavorMenu, flavorLabel, shapes, decorations, sweet, decoration, transform, cake, defaultCamera, onCake, miniCake, mascot, escape } = CakeArt;
   const view = document.querySelector('#view');
   const dialog = document.querySelector('#studio-dialog');
   const sizes = [4, 6, 8, 10];
@@ -117,7 +117,7 @@
   };
 
   const defaultFoundation = {
-    shape: 'Round', size: 6, flavour: 'Vanilla', color: 'pink',
+    shape: 'Round', size: 6, flavour: flavors[0].name, color: 'pink',
     customFrosting: '#f2aabd', topFrosting: '', trimFrosting: '', finish: 'spatula', border: 'shells'
   };
 
@@ -397,8 +397,8 @@
       </div></fieldset>`;
     }
     if (kind === 'flavour') {
-      return `<fieldset class="choice-set"><legend>Cake flavour</legend><div class="flavour-options">
-        ${flavors.map(({ name, art }) => `<label class="tile flavour-tile"><input type="radio" name="flavour" value="${name}" ${draft.flavour === name ? 'checked' : ''}><span>${sweet(art)}${name}</span></label>`).join('')}
+      return `<fieldset class="choice-set"><legend>${flavorMenu.title} <small class="flavour-menu-zh" lang="zh">${flavorMenu.zh}</small></legend><div class="flavour-options">
+        ${flavors.map((flavor) => `<label class="tile flavour-tile"><input type="radio" name="flavour" value="${flavor.name}" ${draft.flavour === flavor.name ? 'checked' : ''}><span>${flavorLabel(flavor)}</span></label>`).join('')}
       </div></fieldset>`;
     }
     return `<fieldset class="choice-set color-choices"><legend>Main frosting colour <span id="color-name">${colorFor(draft).name}</span></legend><div class="swatches">
@@ -488,7 +488,11 @@
         <input class="guide-text" id="guide-answer" name="answer" type="text" value="${escape(answer)}" maxlength="${question.maxLength}" placeholder="${question.placeholder}" ${question.key === 'idea' ? 'required' : ''}>
         ${question.options ? '<div class="guide-options">' + question.options.map((option) => `<button type="button" class="button secondary" data-guide-example="${option}">${option}</button>`).join('') + '</div>' : ''}`
       : `<fieldset class="guide-options"><legend class="visually-hidden">${question.title}</legend>
-        ${question.options.map((option) => `<label><input type="radio" name="answer" value="${option}" ${answer === option ? 'checked' : ''} required><span>${option}</span></label>`).join('')}
+        ${question.key === 'flavour' ? `<p class="flavour-menu-note">${flavorMenu.title} <small lang="zh">${flavorMenu.zh}</small></p>` : ''}
+        ${question.options.map((option) => {
+          const flavor = question.key === 'flavour' && flavors.find(({ name }) => name === option);
+          return `<label${flavor ? ' class="flavour-option"' : ''}><input type="radio" name="answer" value="${option}" ${answer === option ? 'checked' : ''} required><span>${flavor ? flavorLabel(flavor) : option}</span></label>`;
+        }).join('')}
       </fieldset>`}
       <div class="guide-actions">
         ${draft.guideIndex ? '<button type="button" class="text-link" data-action="guide-back">' + icon('back') + ' Previous question</button>' : ''}
