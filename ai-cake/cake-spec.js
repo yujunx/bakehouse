@@ -340,6 +340,9 @@ function tierReference(clause, total) {
   return null;
 }
 
+// Ways customers ask to take something off: "remove", "no", "delete", "take out", "get rid of", "buang", "cabut", "tak nak".
+const REMOVE_RE = '(?:no|without|remove|delete|take (?:away|out|off)|get rid of|tanpa|buang|cabut|keluarkan|tak nak|x nak)';
+
 export function parsePrompt(prompt, current) {
   const spec = current ? JSON.parse(JSON.stringify(current)) : emptySpec();
   const source = String(prompt || '');
@@ -399,8 +402,18 @@ export function parsePrompt(prompt, current) {
   const total = spec.tiers.length;
   const everyTier = (fn) => spec.tiers.forEach(fn);
 
+  // Removing candles comes first, so "remove the candle 19" does not read as "add a 19 candle". It takes off plain
+  // and number candles alike: "no candle", "remove the 19 candle", "delete number candle", "buang lilin", "remove 19".
+  const label = spec.toppings.find((t) => t.type === 'number-candle')?.label;
+  const candleOff = text.match(new RegExp('\\b' + REMOVE_RE + '\\b[\\w\\s]{0,15}?\\b((?:\\d{1,3}(?:st|nd|rd|th)?\\s+)?(?:number\\s+|digit\\s+|age\\s+)?(?:candles?|lilin)\\b(?:\\s+(?:no\\.?\\s*|number\\s+|nombor\\s+)?\\d{1,3}\\b)?)'))
+    || (label && text.match(new RegExp('\\b' + REMOVE_RE + '\\s+(?:the\\s+)?(?:number\\s+)?(' + label + ')\\b(?!\\s*[a-z])')));
+  if (candleOff) {
+    spec.toppings = spec.toppings.filter((t) => t.type !== 'candle' && t.type !== 'number-candle');
+    text = text.replace(candleOff[1], ' ');
+  }
+
   // Number candles: "candle for 18 age", "candle 1 and candle 8", "number candle 21", "18th birthday number candle", "lilin nombor 5".
-  const numberCandle = (() => {
+  const numberCandle = candleOff ? null : (() => {
     const candle = '(?:number\\s+|digit\\s+|age\\s+)?(?:candles?|lilin)';
     const singles = [...text.matchAll(new RegExp('\\b' + candle + '\\s+(?:no\\.?\\s*|number\\s+|nombor\\s+|angka\\s+)?(\\d)(?!\\d)', 'g'))];
     if (singles.length > 1) return { digits: singles.map((m) => m[1]).join(''), phrases: singles.map((m) => m[0]) };
@@ -441,7 +454,7 @@ export function parsePrompt(prompt, current) {
 
     // Removal: "no sprinkles", "remove the banana", "without candles"
     for (const [type, { words }] of toppingTypes) {
-      if (new RegExp('\\b(?:no|without|remove|take away|tanpa|buang|tak nak|x nak)\\b[\\w\\s]{0,12}?\\b(?:' + words + ')\\b').test(clause)) {
+      if (new RegExp('\\b' + REMOVE_RE + '\\b[\\w\\s]{0,12}?\\b(?:' + words + ')\\b').test(clause)) {
         removed.add(type);
         rest = rest.replace(new RegExp('\\b(?:' + words + ')\\b', 'g'), ' ');
       }
