@@ -625,13 +625,17 @@ export function parsePrompt(prompt, current) {
     if (letteringColor) spec.text.color = letteringColor;
     if (asked) { spec.text.placement = asked; spec.text.tier = asked === 'front' ? 0 : total - 1; }
   }
-  if (!current) {
-    const bits = [];
-    if (total > 1) bits.push(total + '-tier'); else if (spec.shape !== 'round') bits.push(spec.shape);
-    const garnish = ['sprinkles', 'pearls', 'gold-leaf', 'mint-leaf', 'candle', 'sparkler', 'balloon'];
-    const main = spec.toppings.find((t) => ['money', 'unicorn', 'number-candle'].includes(t.type)) || spec.toppings.find((t) => !garnish.includes(t.type)) || spec.toppings[0];
-    if (main) bits.push(main.type === 'number-candle' ? ordinal(main.label) + ' birthday' : { money: 'money', unicorn: 'unicorn' }[main.type] || singular(TOPPINGS[main.type].label.toLowerCase()));
-    spec.name = bits.length ? bits.join(' ').replace(/^./, (c) => c.toUpperCase()) + ' cake' : 'Your cake';
-  }
+  // Name a new cake; after a change, rename it only if the old name was our own automatic one
+  // (so removing the 19 candle no longer leaves "19th birthday cake"), never a name the AI chose.
+  if (!current || current.name === autoName(current)) spec.name = autoName(spec);
   return normalizeSpec(spec);
+}
+
+function autoName(spec) {
+  const bits = [];
+  if (spec.tiers.length > 1) bits.push(spec.tiers.length + '-tier'); else if (spec.shape !== 'round') bits.push(spec.shape);
+  const garnish = ['sprinkles', 'pearls', 'gold-leaf', 'mint-leaf', 'candle', 'sparkler', 'balloon'];
+  const main = spec.toppings.find((t) => ['money', 'unicorn', 'number-candle'].includes(t.type)) || spec.toppings.find((t) => !garnish.includes(t.type)) || spec.toppings[0];
+  if (main && TOPPINGS[main.type]) bits.push(main.type === 'number-candle' ? ordinal(main.label) + ' birthday' : { money: 'money', unicorn: 'unicorn' }[main.type] || singular(TOPPINGS[main.type].label.toLowerCase()));
+  return bits.length ? bits.join(' ').replace(/^./, (c) => c.toUpperCase()) + ' cake' : 'Your cake';
 }

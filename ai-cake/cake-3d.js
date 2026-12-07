@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { HEIGHTS } from './cake-spec.js';
+import { HEIGHTS } from './cake-spec.js?v=20261207c';
 
 const BEVEL = 0.32;
 // Bold digits for number candles, loaded once from the Three.js font set.

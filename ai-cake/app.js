@@ -1,6 +1,6 @@
-import { CakeViewer } from './cake-3d.js';
-import { designCake } from './ai-client.js';
-import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js';
+import { CakeViewer } from './cake-3d.js?v=20261207c';
+import { designCake } from './ai-client.js?v=20261207c';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207c';
 
 // iimoo's WhatsApp number in international format without "+" (e.g. "60123456789").
 // Leave empty to let the customer pick the chat themselves.
