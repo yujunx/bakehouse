@@ -131,7 +131,19 @@
     return '<svg ' + attributes + ' viewBox="-30 -30 60 60" aria-hidden="true">' + (sweets[id] || '') + '</svg>';
   }
 
+  // A candle with digits ("18") is drawn as gold number candles, one wick and flame per digit.
+  function numberCandle(digits) {
+    const size = digits.length > 2 ? 24 : digits.length > 1 ? 32 : 40;
+    const top = 22 - size * 0.72;
+    const flames = [...digits].map((_, index) => {
+      const x = (index - (digits.length - 1) / 2) * size * 0.6;
+      return '<path d="M' + x + ' ' + top + 'v-5" stroke="#644137" stroke-width="1.4"/><path d="M' + x + ' ' + (top - 5) + 'c-5 0-4.5-7 .7-12 .8 4 6 11-.7 12Z" fill="#f6b94c" stroke="#d98a47"/>';
+    }).join('');
+    return flames + '<text x="0" y="22" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="' + size + '" fill="#e8b54e" stroke="#a87526" stroke-width="1.6" paint-order="stroke">' + escape(digits) + '</text>';
+  }
+
   function decorationGraphic(item) {
+    if (item.kind === 'candle' && /^\d{1,3}$/.test(item.text || '')) return numberCandle(item.text);
     if (item.kind !== 'text' || !item.text) return sweets[item.kind] || '';
     const fontSize = Math.min(20, 224 / Math.max(item.text.length, 4));
     return '<text x="0" y="6" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-weight="bold" font-size="' + fontSize + '" fill="#8b2752" stroke="#fff0e2" stroke-width="1.5" paint-order="stroke">' + escape(item.text) + '</text>';

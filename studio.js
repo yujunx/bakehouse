@@ -1021,7 +1021,7 @@
     const positions = [[210, 166], [145, 145], [270, 154], [204, 221], [155, 206], [258, 206], [180, 113], [239, 119]];
     return plan.decorations.map((item, index) => {
       const [x, y] = item.kind === 'text' ? [217, 251] : positions[index];
-      return { ...item, ...onCake(draft, { x, y }), id: -(index + 1), scale: item.kind === 'smile' ? 1.5 : 1, rotation: 0 };
+      return { ...item, ...onCake(draft, { x, y }), id: -(index + 1), scale: item.kind === 'smile' ? 1.5 : item.kind === 'candle' && item.text ? 1.7 : 1, rotation: 0 };
     });
   }
 

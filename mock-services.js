@@ -242,6 +242,18 @@
       if (new RegExp('\\b(?:' + pattern.source + ')\\b').test(text)) items.push(kind);
     }
     const decorations = items.slice(0, 8).map((kind) => ({ kind, text: '' }));
+    // Age candles: "number candle 18", "candle ages 18", "18 candle", "turning 18 with a candle". The candle carries the
+    // digits and is drawn as a gold number candle. A counted "3 candles" stays a plain candle.
+    const candle = decorations.find(({ kind }) => kind === 'candle');
+    if (candle) {
+      const notCount = '(?!\\s*(?!years?\\b|yo\\b|tahun\\b|birthday\\b|bday\\b|age\\b|old\\b)[a-z]{2,})';
+      const after = text.match(new RegExp('\\b(?:candles?|lilin)\\b[^,.;!?\\d]{0,25}?\\b(\\d{1,3})(?:st|nd|rd|th)?\\b' + notCount))?.[1];
+      const before = text.match(/\b(\d{1,3})(?:st|nd|rd|th)?\s*(?:years?\s*old\s*)?(number\s+|digit\s+|age\s+)?(?:candles?|lilin)\b/);
+      const counted = /\b(?:\d+|two|three|four|five|some|few)\s+candles\b/.test(text) && !/\b(?:number|digit|age)\s+candles?\b/.test(text);
+      const spoken = text.match(/\b(?:age|aged|umur|turning|turns)\s+(\d{1,3})\b|\b(\d{1,3})(?:st|nd|rd|th)?\s*(?:birthday|bday|years?\s*old)\b/);
+      const age = after || (before && (before[2] || Number(before[1]) > 12) ? before[1] : '') || (!counted && spoken ? spoken[1] || spoken[2] : '');
+      if (age) candle.text = age;
+    }
     if (lettering) decorations.push({ kind: 'text', text: lettering });
     return {
       name: theme?.name || 'Custom cake concept',
@@ -273,9 +285,12 @@
     const plan = suggestDesign(answers.idea);
     const customColour = colourWords[answers.colour.toLowerCase()];
     const available = plan.decorations.filter(({ kind }) => kind !== 'text');
-    const pieces = available.length ? available : [{ kind: 'rosette', text: '' }, { kind: 'pearls', text: '' }, { kind: 'heart', text: '' }];
+    // An age candle was asked for by name, so it stays even on a plain cake and comes first.
+    const ageCandle = available.find(({ kind, text }) => kind === 'candle' && text);
+    const others = available.filter((item) => item !== ageCandle);
+    const pieces = others.length ? others : ageCandle ? [] : [{ kind: 'rosette', text: '' }, { kind: 'pearls', text: '' }, { kind: 'heart', text: '' }];
     const count = { 'Lots of detail': pieces.length, 'A few accents': 2, 'Keep it plain': 0 }[answers.detail];
-    const decorations = pieces.slice(0, count);
+    const decorations = [...(ageCandle ? [ageCandle] : []), ...pieces.slice(0, count)];
     if (answers.message) decorations.push({ kind: 'text', text: answers.message });
     return {
       name: plan.name,
