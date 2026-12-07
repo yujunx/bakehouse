@@ -55,11 +55,20 @@
     return { name: hex.toUpperCase(), hex, light: mixColor(hex, '#ffffff', .38), shade: mixColor(hex, '#412a25', .33) };
   }
 
+  // iimoo's custom cake flavours 「 客制蛋糕口味限定 」, shared by every cake flow.
+  // `name` (English) is what requests and the 3D builder receive; `zh` is shown underneath it.
+  const flavorMenu = { title: 'Custom cake flavours', zh: '客制蛋糕口味限定' };
   const flavors = [
-    { name: 'Vanilla', art: 'flower' }, { name: 'Chocolate', art: 'chocolate' },
-    { name: 'Strawberry', art: 'strawberry' }, { name: 'Matcha', art: 'leaf' },
-    { name: 'Red velvet', art: 'heart' }, { name: 'Cookies and cream', art: 'cookie' }
+    { id: 'hazelnut_chocolate_oreo', emoji: '🌰', name: 'Hazelnut chocolate Oreo', zh: '巧克力奥利奥' },
+    { id: 'pinang_yam_taro', emoji: '🍠', name: 'Pinang yam taro', zh: '槟榔芋头' },
+    { id: 'uji_matcha_pudding', emoji: '🍵', name: 'Japan Uji matcha pudding', zh: '日本抹茶奶冻' },
+    { id: 'mascarpone_tiramisu', emoji: '☕️', name: 'Mascarpone tiramisu', zh: '提拉米苏' },
+    { id: 'thailand_mango', emoji: '🥭', name: 'Thailand mango', zh: '泰国芒果' },
+    { id: 'lotus_biscoff', emoji: '🥨', name: 'Lotus Biscoff', zh: '焦糖餅乾' },
+    { id: 'almond_raw_chocolate_brownie', emoji: '🍫', name: 'Almond raw chocolate brownie', zh: '生巧布朗尼' },
+    { id: 'musang_king', emoji: '🌳', name: 'Musang King', zh: '猫山王' }
   ];
+  const flavorLabel = (flavor) => `<span class="flavour-emoji" aria-hidden="true">${flavor.emoji}</span><span class="flavour-name">${flavor.name}<small lang="zh">${flavor.zh}</small></span>`;
   const shapes = ['Round', 'Heart', 'Square'].map((label) => ({ label }));
 
   const decorations = [
@@ -310,5 +319,5 @@
     return '<svg class="mascot" viewBox="0 0 80 80" aria-hidden="true"><path d="m20 46 6 21q14 7 28 0l6-21Z" fill="#ae8ed3" stroke="#795790" stroke-width="1.6"/><path d="m30 51 4 16m7-16v18m10-18-4 16" stroke="#e3cff2" stroke-width="2" stroke-linecap="round"/><path d="M17 46c-5-6 0-12 5-13-2-7 4-12 10-12-2-7 6-9 7-15 6 1 11 5 9 12 9 1 13 5 10 12 10 2 13 11 4 17-10 5-39 5-45-1Z" fill="#f9c4d5" stroke="#bd718e" stroke-width="1.7"/><path d="M26 28c9 3 23 3 30-1m-36 9c11 3 24 3 39 0" fill="none" stroke="#ffedf1" stroke-width="2.4" stroke-linecap="round"/><g class="mascot-eyes" fill="#5b3743"><ellipse cx="33" cy="42" rx="1.8" ry="2.3"/><ellipse cx="47" cy="42" rx="1.8" ry="2.3"/></g><path d="M37 44q3 4 6 0" fill="none" stroke="#5b3743" stroke-width="1.4" stroke-linecap="round"/><circle cx="27" cy="44" r="2.7" fill="#ed8ca9"/><circle cx="53" cy="44" r="2.7" fill="#ed8ca9"/></svg>';
   }
 
-  root.CakeArt = { icon, colors, frostingColor, frostingFinishes, frostingBorders, flavors, shapes, decorations, sweet, decoration, transform, cake, defaultCamera, onCake, miniCake, mascot, escape };
+  root.CakeArt = { icon, colors, frostingColor, frostingFinishes, frostingBorders, flavors, flavorMenu, flavorLabel, shapes, decorations, sweet, decoration, transform, cake, defaultCamera, onCake, miniCake, mascot, escape };
 })(globalThis);

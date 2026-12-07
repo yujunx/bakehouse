@@ -28,7 +28,7 @@ Drafts, including uploaded photos, stay in the open tab as you move between scre
 
 ### Make It Mine gallery
 
-The **Make It Mine** pathway browses 463 of iimoo's own cake photos, sorted by hand into categories, with category chips and search, then walks through customising and reviewing a request. The gallery reads `data/bakery/cake_catalog.js`, an export of the team's manual classifications; the classification tool and raw data are kept off this repository. Sizes, flavours, prices and dates come from the clearly labelled mock file `data/mock/mock_business_rules.js`, not from the bakery. Nothing is sent or charged.
+The **Make It Mine** pathway browses 463 of iimoo's own cake photos, sorted by hand into categories, with category chips and search, then walks through customising and reviewing a request. The gallery reads `data/bakery/cake_catalog.js`, an export of the team's manual classifications; the classification tool and raw data are kept off this repository. The flavour choices are iimoo's custom cake menu (「 客制蛋糕口味限定 」), defined once in `cake-art.js` and shared by every flow. Sizes, prices and dates come from the clearly labelled mock file `data/mock/mock_business_rules.js`, not from the bakery. Nothing is sent or charged.
 
 ## Describe a cake, see it in 3D (`ai-cake.html`)
 

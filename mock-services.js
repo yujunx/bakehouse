@@ -272,7 +272,7 @@
     return [
       { key: 'idea', title: 'What should your cake look like?', label: 'Your cake idea', placeholder: 'A Doraemon cake or a vintage heart cake…', maxLength: 120, options: ['Doraemon cake', 'Vintage heart cake', 'Space adventure'] },
       { key: 'size', title: 'What size would you like?', options: ['4 inches', '6 inches', '8 inches', '10 inches', 'Decide later'] },
-      { key: 'flavour', title: 'Which flavour should the baker use?', options: ['Vanilla', 'Chocolate', 'Strawberry', 'Matcha', 'Red velvet', 'Cookies and cream', 'Decide later'] },
+      { key: 'flavour', title: 'Which flavour should the baker use?', options: [...(root.CakeArt?.flavors || []).map(({ name }) => name), 'Decide later'] },
       { key: 'detail', title: 'Any colours or details to add?', label: 'Colours or details (optional)', placeholder: 'Pink frosting, gold stars, or an 18th birthday number candle…', maxLength: 160 },
       { key: 'message', title: 'What should the cake say?', label: 'Cake message (optional)', placeholder: 'Happy Birthday Alex', maxLength: 34 }
     ];

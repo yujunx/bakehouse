@@ -1,7 +1,8 @@
 /*
  * MOCK BUSINESS DATA: PROTOTYPE ONLY.
  *
- * None of the sizes, flavours, colours, prices or lead times below come from iimoo Bakehouse.
+ * None of the sizes, colours, prices or lead times below come from iimoo Bakehouse. (Flavours are
+ * iimoo's real custom cake menu and live in cake-art.js, shared by every cake flow.)
  * They exist so the Make It Mine workflow can be built and tested before the owner answers the
  * questionnaire (docs/BAKERY_OWNER_QUESTIONNAIRE.md). They are NOT stored in, and must never be
  * copied into, data/bakery/business_rules.json (the verified knowledge base).
@@ -15,7 +16,7 @@ window.iimooBusinessRules = {
     isMock: true,
     ownerConfirmed: false,
     label: 'Prototype data',
-    notice: 'Sizes, flavours, prices and dates here are illustrative placeholders for testing. The baker confirms everything before anything is made.',
+    notice: 'Sizes, prices and dates here are illustrative placeholders for testing. The baker confirms everything before anything is made.',
     currency: 'MYR',
     currencyLabel: 'RM'
   },
@@ -25,15 +26,6 @@ window.iimooBusinessRules = {
     { id: 'in4', label: '4 inch', inches: 4, serves: '2–4 slices', price: 68 },
     { id: 'in6', label: '6 inch', inches: 6, serves: '6–8 slices', price: 98, popular: true },
     { id: 'in8', label: '8 inch', inches: 8, serves: '10–14 slices', price: 138 }
-  ],
-
-  flavours: [
-    { id: 'vanilla', label: 'Vanilla', dot: '#f3dc9f', extra: 0 },
-    { id: 'chocolate', label: 'Chocolate', dot: '#7a4a3a', extra: 0 },
-    { id: 'strawberry', label: 'Strawberry', dot: '#f0a3b4', extra: 0 },
-    { id: 'matcha', label: 'Matcha', dot: '#a9c47f', extra: 6 },
-    { id: 'red_velvet', label: 'Red Velvet', dot: '#b73849', extra: 6 },
-    { id: 'earl_grey', label: 'Earl Grey', dot: '#b9a89a', extra: 4 }
   ],
 
   // Base (frosting) colours. `custom: true` opens a free-text/colour-picker field.
