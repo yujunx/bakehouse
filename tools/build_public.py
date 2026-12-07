@@ -120,6 +120,7 @@ def verify(designs):
     for page in ("index.html", "ai-cake.html"):
         html = (OUT / page).read_text(encoding="utf-8")
         for ref in re.findall(r'(?:src|href)="([^"#:]+)"', html):
+            ref = ref.split("?", 1)[0]
             if not ref.startswith(("http", "//", "mailto")) and not ref.startswith("/api/") and not (OUT / ref).exists():
                 problems.append(f"{page} references {ref}, which is not in the output")
     covers = (OUT / "instagram-covers.js").read_text(encoding="utf-8")
