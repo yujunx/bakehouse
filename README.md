@@ -26,6 +26,10 @@ In Decorate, open **Design with a prompt** to preview and apply an editable conc
 
 Drafts, including uploaded photos, stay in the open tab as you move between screens. If you share a photo-based request, include the original image alongside the copied text.
 
+### Make It Mine gallery
+
+The **Make It Mine** pathway browses 463 of iimoo's own cake photos, sorted by hand into categories, with category chips and search, then walks through customising and reviewing a request. The gallery reads `data/bakery/cake_catalog.js`, an export of the team's manual classifications; the classification tool and raw data are kept off this repository. Sizes, flavours, prices and dates come from the clearly labelled mock file `data/mock/mock_business_rules.js`, not from the bakery. Nothing is sent or charged.
+
 ## Describe a cake, see it in 3D (`ai-cake.html`)
 
 Customers type the cake they want in English, Bahasa Malaysia or Manglish. For example: *3 tier cake, banana on it, red dots on the second floor, write "Happy Birthday Mum"*. The page builds the cake in 3D so they can turn it all the way round, zoom in, save a picture and send it to the baker on WhatsApp. They can keep changing it in plain words ("make the top tier blue", "add 3 candles", "remove the dots") and undo any change.
@@ -55,7 +59,7 @@ Open http://127.0.0.1:8765/ai-cake.html. To use an AI, copy `.env.example` to `.
 
 ### Deploy (live link)
 
-Import the GitHub repo into [Vercel](https://vercel.com/new) with no framework and no build command. Under Settings › Environment Variables, add `ILMU_API_KEY` and/or `GEMINI_API_KEY` (optionally `ILMU_MODEL` and `GEMINI_MODEL`), then redeploy. Vercel serves the static site and runs `api/design-cake.js` as the AI proxy. GitHub Pages also works, but only with the offline reader. To use the AI from there, point the `cake-ai-endpoint` meta tag in `ai-cake.html` at the Vercel URL.
+Import the GitHub repo into [Vercel](https://vercel.com/new) with no framework. `vercel.json` already sets the build: `python3 tools/build_public.py` copies only the customer-facing pages, scripts, fonts and the gallery photos listed in `data/bakery/cake_catalog.js` into `public/`, and Vercel serves that folder (run `python3 tools/build_public.py --verify` to check it locally). Other repository files, such as the unused Instagram covers, tests and tools, are not served. Under Settings › Environment Variables, add `ILMU_API_KEY` and/or `GEMINI_API_KEY` (optionally `ILMU_MODEL` and `GEMINI_MODEL`), then redeploy. Vercel serves the static site and runs `api/design-cake.js` as the AI proxy. GitHub Pages also works, but only with the offline reader. To use the AI from there, point the `cake-ai-endpoint` meta tag in `ai-cake.html` at the Vercel URL.
 
 Set iimoo's WhatsApp number in `BAKERY_WHATSAPP` at the top of `ai-cake/app.js`.
 

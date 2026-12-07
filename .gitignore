@@ -1,3 +1,12 @@
+# Secrets (never commit)
 .env.local
 .env
 .vercel
+
+# Local classification backups and Python caches
+data/bakery/backups/
+__pycache__/
+*.pyc
+
+# Generated production output (built on Vercel by tools/build_public.py)
+public/
