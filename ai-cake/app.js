@@ -1,6 +1,6 @@
-import { CakeViewer } from './cake-3d.js?v=20261207g';
-import { designCake } from './ai-client.js?v=20261207g';
-import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207g';
+import { CakeViewer } from './cake-3d.js?v=20261207h';
+import { designCake } from './ai-client.js?v=20261207h';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207h';
 
 // Sending goes through whatsapp.js (window.IimooWhatsApp), which holds iimoo's number (+60 11-5841 9886),
 // uploads the cake picture and shortens the 3D link.
@@ -130,18 +130,14 @@ els.whatsapp.addEventListener('click', async (event) => {
   if (!spec || !viewer) return; // keep the plain link
   event.preventDefault();
   if (els.whatsapp.getAttribute('aria-busy') === 'true') return;
-  const win = WhatsApp.prepareWindow();
-  const label = els.whatsapp.textContent;
   els.whatsapp.setAttribute('aria-busy', 'true');
-  els.whatsapp.textContent = 'Preparing photo and link…';
   try {
-    await WhatsApp.send({ text: 'Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec), photo: viewer.snapshot(), link: shareLink(), win });
-    toast('WhatsApp is opening with your cake request');
+    // Opens a "Ready to send" window: the photo goes by share sheet (phones) or copy and paste (computers).
+    await WhatsApp.send({ text: 'Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec), photo: viewer.snapshot(), link: shareLink() });
   } catch {
-    WhatsApp.open('Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec, shareLink()), win);
+    WhatsApp.open('Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec, shareLink()));
   } finally {
     els.whatsapp.removeAttribute('aria-busy');
-    els.whatsapp.textContent = label;
   }
 });
 els.copy.addEventListener('click', async () => {

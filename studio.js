@@ -674,7 +674,7 @@
         ${request.refined ? '<section class="request-notes refined"><h3>Accepted helper version</h3><p>' + escape(request.refined) + '</p></section>' : ''}
         <div class="review-actions"><button class="button primary" type="button" data-action="submit">${labelIcon('Send Cake Request', 'send')}</button><button class="button secondary" type="button" data-action="copy">${labelIcon('Copy Cake Request', 'copy')}</button></div>
         <a class="text-link request-edit" href="${href(draft.path, draft.path === 'build' ? 'notes' : 'details')}">${icon('edit')} Edit cake details</a>
-        <p class="footnote">Send Cake Request opens WhatsApp to iimoo (+60 11-5841 9886) with your request and a link to ${draft.path === 'upload' ? 'your inspiration photo' : 'a picture of your cake'}.</p>
+        <p class="footnote">Send Cake Request opens WhatsApp to iimoo (+60 11-5841 9886) with your request and ${draft.path === 'upload' ? 'your inspiration photo' : 'a picture of your cake'}.</p>
       </div>
     </div>`);
   }
@@ -1184,23 +1184,23 @@
   async function submitRequest(draft, button) {
     if (submitted) return;
     submitted = true;
-    const win = IimooWhatsApp.prepareWindow();
     button.disabled = true;
-    button.innerHTML = labelIcon('Preparing photo…', 'send');
     const text = 'Hi iimoo! I would like to order this cake 🎂\n\n' + formatCakeRequest(getRequest(draft))
       .replace(/\nReference photo: Please attach the image when sharing this request\./, '');
+    let result = 'cancelled';
     try {
       const photo = draft.path === 'upload' && draft.file ? draft.file.url : await previewBlob().catch(() => null);
-      await IimooWhatsApp.send({ text, photo, win });
+      result = await IimooWhatsApp.send({ text, photo });
     } catch {
-      IimooWhatsApp.open(text, win);
+      IimooWhatsApp.open(text);
+      result = 'sent';
     }
     submitted = false;
-    if (draft !== current() || route.step !== 'review' || !button.isConnected) return;
+    if (!button.isConnected) return;
     button.disabled = false;
-    button.innerHTML = labelIcon('Send Cake Request', 'send');
+    if (result !== 'sent' || draft !== current() || route.step !== 'review') return;
     dialog.className = 'studio-dialog confirmation';
-    dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Sweet! Your cake idea is on its way.</h2><p>WhatsApp opened with your request and a photo link for iimoo. Press send in WhatsApp, and the baker will reply to confirm the design and availability.</p><button type="submit" class="button primary">${labelIcon('Back to my request', 'check')}</button></div></form>`;
+    dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Sweet! Your cake idea is on its way.</h2><p>Your request and cake photo are in WhatsApp for iimoo. Once you press send there, the baker will reply to confirm the design and availability.</p><button type="submit" class="button primary">${labelIcon('Back to my request', 'check')}</button></div></form>`;
     dialog.showModal();
     burst(dialog.querySelector('.mascot'), 19);
   }
