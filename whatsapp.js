@@ -28,8 +28,16 @@
     return endpoint.replace(/design-cake\/?$/, '');
   }
 
+  // spoo.me redirects straight to the order page. v.gd (backup) now shows a warning page first, so it comes second.
   async function shorten(url) {
     if (!url) return '';
+    try {
+      const response = await fetch('https://spoo.me/', {
+        method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams({ url }), signal: timeout(7000)
+      });
+      const data = await response.json();
+      if (/^https?:\/\/spoo\.me\/\w+$/.test(data.short_url || '')) return data.short_url.replace(/^http:/, 'https:');
+    } catch { /* try the backup */ }
     try {
       const response = await fetch('https://v.gd/create.php?format=json&url=' + encodeURIComponent(url), { signal: timeout(7000) });
       const data = await response.json();
