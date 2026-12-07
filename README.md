@@ -68,7 +68,7 @@ Import the GitHub repo into [Vercel](https://vercel.com/new) with no framework. 
 
 ### Sending to iimoo on WhatsApp
 
-Every send button (the 3D page, Bring a photo, Make It Mine and crepe rolls) opens WhatsApp to iimoo at +60 11-5841 9886 with the request filled in. `whatsapp.js` holds the number. WhatsApp links carry text only, so the cake picture is sent as a link: `api/cake-photo.js` (Vercel) stores it on catbox.moe, where it stays. Without that server the page tries litterbox.catbox.moe, which keeps pictures for 72 hours. Gallery photos are linked from the site. The 3D design link is shortened with v.gd.
+Every send button (the 3D page, Bring a photo, Make It Mine and crepe rolls) opens WhatsApp to iimoo at +60 11-5841 9886 with the request filled in. `whatsapp.js` holds the number. WhatsApp links carry text only, so the cake picture is sent as a link: `api/cake-photo.js` (Vercel) stores it in Vercel Blob when the project has a Blob store (Storage > Blob), otherwise on catbox.moe. Without that server the page tries litterbox.catbox.moe, which keeps pictures for 72 hours. Gallery photos are linked from the site. The 3D design link is shortened with v.gd. The GitHub Pages copy uses the AI and photo functions of https://iimoo-cakestudio.vercel.app.
 
 ## Design and implementation
 

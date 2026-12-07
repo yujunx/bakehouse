@@ -21,15 +21,41 @@ module.exports = async function handler(req, res) {
   const bytes = Buffer.from(match[2], 'base64');
   if (!bytes.length || bytes.length > MAX_BYTES) return res.status(413).json({ error: 'The picture must be under 3 MB' });
 
-  try {
-    const form = new FormData();
-    form.append('reqtype', 'fileupload');
-    form.append('fileToUpload', new Blob([bytes], { type: 'image/' + match[1] }), 'iimoo-cake.' + (match[1] === 'jpeg' ? 'jpg' : match[1]));
-    const upstream = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form });
-    const url = (await upstream.text()).trim();
-    if (!upstream.ok || !/^https:\/\//.test(url)) throw new Error(url.slice(0, 120) || 'returned ' + upstream.status);
-    return res.status(200).json({ url });
-  } catch (error) {
-    return res.status(502).json({ error: 'Photo host: ' + error.message });
+  const type = 'image/' + match[1];
+  const name = 'iimoo-cake-' + Date.now().toString(36) + '.' + (match[1] === 'jpeg' ? 'jpg' : match[1]);
+  const errors = [];
+  for (const store of [vercelBlob, catbox]) {
+    try {
+      const url = await store(bytes, type, name);
+      if (url) return res.status(200).json({ url });
+    } catch (error) {
+      errors.push(error.message);
+    }
   }
+  return res.status(502).json({ error: 'Photo host: ' + (errors.join(' · ') || 'no store available') });
 };
+
+// Vercel Blob, when the project has a Blob store connected (Vercel › Storage › Blob adds BLOB_READ_WRITE_TOKEN).
+async function vercelBlob(bytes, type, name) {
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!token) return '';
+  const upstream = await fetch('https://blob.vercel-storage.com/cakes/' + name, {
+    method: 'PUT',
+    headers: { authorization: 'Bearer ' + token, 'x-api-version': '7', 'x-content-type': type, 'x-add-random-suffix': '1' },
+    body: bytes
+  });
+  const data = await upstream.json().catch(() => ({}));
+  if (!upstream.ok || !data.url) throw new Error('Vercel Blob: ' + (data.error?.message || 'returned ' + upstream.status));
+  return data.url;
+}
+
+// catbox.moe: free, keeps files, no account. It may refuse some cloud servers ("Invalid uploader").
+async function catbox(bytes, type, name) {
+  const form = new FormData();
+  form.append('reqtype', 'fileupload');
+  form.append('fileToUpload', new Blob([bytes], { type }), name);
+  const upstream = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; iimoo-bakehouse/1.0)' } });
+  const url = (await upstream.text()).trim();
+  if (!upstream.ok || !/^https:\/\//.test(url)) throw new Error('catbox: ' + (url.slice(0, 120) || 'returned ' + upstream.status));
+  return url;
+}

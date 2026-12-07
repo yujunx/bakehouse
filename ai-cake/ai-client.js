@@ -1,9 +1,12 @@
 // Turns a customer's words into a cake spec using an AI model (ILMU first, then free Gemini) through our own
 // /api/design-cake proxy, so the API key never reaches the browser. Falls back to the offline parser when no AI answers.
-import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207f';
-import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207f';
+import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207g';
+import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207g';
 
-const endpoint = document.querySelector('meta[name="cake-ai-endpoint"]')?.content || '/api/design-cake';
+// GitHub Pages has no server, so the copy there asks the Vercel site's AI function (it allows other sites).
+const endpoint = location.hostname.endsWith('github.io')
+  ? 'https://iimoo-cakestudio.vercel.app/api/design-cake'
+  : document.querySelector('meta[name="cake-ai-endpoint"]')?.content || '/api/design-cake';
 
 const SYSTEM = `You are the cake designer for iimoo Bakehouse, a home bakery in Malaysia.
 Customers describe the cake they want in English, Bahasa Malaysia, Manglish or Chinese, often casually and with typos ("strawbery", "thrid flor", "tpo one"). Work out what they mean. Turn the request into JSON for a 3D cake preview.

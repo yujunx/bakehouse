@@ -22,7 +22,10 @@
   };
 
   // The AI endpoint's folder also holds cake-photo (see the cake-ai-endpoint meta tag on ai-cake.html).
+  // GitHub Pages has no server, so the copy there uses the Vercel site's functions.
+  const VERCEL = 'https://iimoo-cakestudio.vercel.app';
   function apiBase() {
+    if (location.hostname.endsWith('github.io')) return VERCEL + '/api/';
     const endpoint = document.querySelector('meta[name="cake-ai-endpoint"]')?.content || '/api/design-cake';
     return endpoint.replace(/design-cake\/?$/, '');
   }
