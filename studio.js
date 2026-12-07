@@ -314,7 +314,6 @@
           </div>
         </div>
       </section>
-      <section class="shell home-crepes"><h2>Crepe roll cakes</h2><a class="button secondary" href="#crepes">${labelIcon('Explore crepe rolls', 'arrow')}</a></section>
     </div>`;
   }
 
