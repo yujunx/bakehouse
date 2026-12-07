@@ -1,7 +1,7 @@
 // Turns a customer's words into a cake spec using an AI model (ILMU first, then free Gemini) through our own
 // /api/design-cake proxy, so the API key never reaches the browser. Falls back to the offline parser when no AI answers.
-import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207d';
-import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207d';
+import { TOPPINGS, PATTERNS, BORDERS, SHAPES, FINISHES, TEXT_PLACEMENTS, HEIGHTS, normalizeSpec, parsePrompt, resolveCharacter } from './cake-spec.js?v=20261207e';
+import { CHARACTER_MODELS, CHARACTER_PARTS, asksForCharacter } from './characters.js?v=20261207e';
 
 const endpoint = document.querySelector('meta[name="cake-ai-endpoint"]')?.content || '/api/design-cake';
 

@@ -88,12 +88,32 @@ function Invoke-DesignCake($ctx) {
   Send-Json $ctx 502 @{ error = ($errors -join ' | ') }
 }
 
+# Same job as api/cake-photo.js: store a cake picture on catbox.moe and return its link.
+function Invoke-CakePhoto($ctx) {
+  $reader = [IO.StreamReader]::new($ctx.Request.InputStream, [Text.Encoding]::UTF8)
+  $body = $reader.ReadToEnd() | ConvertFrom-Json
+  if (-not ([string]$body.image -match '^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$')) { Send-Json $ctx 400 @{ error = 'Send a JPEG, PNG or WebP picture as a data URL' }; return }
+  $bytes = [Convert]::FromBase64String($Matches[2])
+  if ($bytes.Length -gt 3MB) { Send-Json $ctx 413 @{ error = 'The picture must be under 3 MB' }; return }
+  $ext = if ($Matches[1] -eq 'jpeg') { 'jpg' } else { $Matches[1] }
+  $file = Join-Path ([IO.Path]::GetTempPath()) ("iimoo-cake-" + [Guid]::NewGuid().ToString('N') + "." + $ext)
+  [IO.File]::WriteAllBytes($file, $bytes)
+  try {
+    $url = (& curl.exe -s -F "reqtype=fileupload" -F "fileToUpload=@$file" https://catbox.moe/user/api.php) -join ''
+    if ($url -match '^https://') { Send-Json $ctx 200 @{ url = $url.Trim() } } else { Send-Json $ctx 502 @{ error = "Photo host: $url" } }
+  } finally { Remove-Item $file -ErrorAction SilentlyContinue }
+}
+
 while ($listener.IsListening) {
   $ctx = $listener.GetContext()
   try {
     $rel = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
     if ($rel -eq 'api/design-cake') {
       if ($ctx.Request.HttpMethod -eq 'POST') { Invoke-DesignCake $ctx } else { Send-Json $ctx 405 @{ error = 'Use POST' } }
+      continue
+    }
+    if ($rel -eq 'api/cake-photo') {
+      if ($ctx.Request.HttpMethod -eq 'POST') { Invoke-CakePhoto $ctx } else { Send-Json $ctx 405 @{ error = 'Use POST' } }
       continue
     }
     if ($rel -eq '') { $rel = 'index.html' }

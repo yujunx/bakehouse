@@ -1,10 +1,10 @@
-import { CakeViewer } from './cake-3d.js?v=20261207d';
-import { designCake } from './ai-client.js?v=20261207d';
-import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207d';
+import { CakeViewer } from './cake-3d.js?v=20261207e';
+import { designCake } from './ai-client.js?v=20261207e';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207e';
 
-// iimoo's WhatsApp number in international format without "+" (e.g. "60123456789").
-// Leave empty to let the customer pick the chat themselves.
-const BAKERY_WHATSAPP = '';
+// Sending goes through whatsapp.js (window.IimooWhatsApp), which holds iimoo's number (+60 11-5841 9886),
+// uploads the cake picture and shortens the 3D link.
+const WhatsApp = window.IimooWhatsApp;
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -56,8 +56,8 @@ function renderSummary() {
   els.notes.hidden = !spec.notes.length;
   els.notes.innerHTML = spec.notes.length ? '<li class="notes-title">For the baker (not shown in 3D)</li>' + spec.notes.map((n) => '<li>' + escapeHtml(n) + '</li>').join('') : '';
   els.undo.hidden = !undoStack.length;
-  const message = orderText(spec, shareLink());
-  els.whatsapp.href = 'https://wa.me/' + BAKERY_WHATSAPP + '?text=' + encodeURIComponent('Hi iimoo! I would like to order this cake 🎂\n\n' + message);
+  // Plain link as a fallback; a click sends the full message with the photo and a short link.
+  els.whatsapp.href = WhatsApp.chatUrl('Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec, shareLink()));
   els.submit.textContent = 'Update my cake';
   els.prompt.placeholder = 'Change anything: “make the top tier blue”, “add 3 candles”, “remove the dots”…';
 }
@@ -125,6 +125,24 @@ els.startOver.addEventListener('click', () => {
   $('viewer').setAttribute('aria-label', '3D cake preview');
   viewer?.setSpec(emptySpec());
   els.prompt.focus();
+});
+els.whatsapp.addEventListener('click', async (event) => {
+  if (!spec || !viewer) return; // keep the plain link
+  event.preventDefault();
+  if (els.whatsapp.getAttribute('aria-busy') === 'true') return;
+  const win = WhatsApp.prepareWindow();
+  const label = els.whatsapp.textContent;
+  els.whatsapp.setAttribute('aria-busy', 'true');
+  els.whatsapp.textContent = 'Preparing photo and link…';
+  try {
+    await WhatsApp.send({ text: 'Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec), photo: viewer.snapshot(), link: shareLink(), win });
+    toast('WhatsApp is opening with your cake request');
+  } catch {
+    WhatsApp.open('Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec, shareLink()), win);
+  } finally {
+    els.whatsapp.removeAttribute('aria-busy');
+    els.whatsapp.textContent = label;
+  }
 });
 els.copy.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(shareLink()); toast('Link copied: anyone with it sees this cake in 3D'); }

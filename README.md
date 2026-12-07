@@ -66,7 +66,9 @@ Open http://127.0.0.1:8765/ai-cake.html. To use an AI, copy `.env.example` to `.
 
 Import the GitHub repo into [Vercel](https://vercel.com/new) with no framework. `vercel.json` already sets the build: `python3 tools/build_public.py` copies only the customer-facing pages, scripts, fonts and the gallery photos listed in `data/bakery/cake_catalog.js` into `public/`, and Vercel serves that folder (run `python3 tools/build_public.py --verify` to check it locally). Other repository files, such as the unused Instagram covers, tests and tools, are not served. Under Settings › Environment Variables, add `ILMU_API_KEY` and/or `GEMINI_API_KEY` (optionally `ILMU_MODEL` and `GEMINI_MODEL`), then redeploy. Vercel serves the static site and runs `api/design-cake.js` as the AI proxy. GitHub Pages also works, but only with the offline reader. To use the AI from there, point the `cake-ai-endpoint` meta tag in `ai-cake.html` at the Vercel URL.
 
-Set iimoo's WhatsApp number in `BAKERY_WHATSAPP` at the top of `ai-cake/app.js`.
+### Sending to iimoo on WhatsApp
+
+Every send button (the 3D page, Bring a photo, Make It Mine and crepe rolls) opens WhatsApp to iimoo at +60 11-5841 9886 with the request filled in. `whatsapp.js` holds the number. WhatsApp links carry text only, so the cake picture is sent as a link: `api/cake-photo.js` (Vercel) stores it on catbox.moe, where it stays. Without that server the page tries litterbox.catbox.moe, which keeps pictures for 72 hours. Gallery photos are linked from the site. The 3D design link is shortened with v.gd.
 
 ## Design and implementation
 

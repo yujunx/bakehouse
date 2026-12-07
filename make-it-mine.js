@@ -512,14 +512,14 @@
       </div>
       <div class="request-sheet">
         <div class="request-heading"><h2>For the baker</h2><img src="assets/cherry.svg" width="38" height="38" alt=""></div>
-        <p class="mim-proto" role="note"><b>${esc(rules.meta.label || 'Prototype')}</b> This request is prepared as data only. It is not sent to the bakery, and nothing is charged.</p>
+        <p class="mim-proto" role="note"><b>${esc(rules.meta.label || 'Prototype')}</b> Send on WhatsApp opens a chat with iimoo (+60 11-5841 9886) with this request and the photo link. Nothing is charged.</p>
         ${problem ? `<p class="mim-warn" role="alert">${icon('edit')} <span>${esc(problem)} <a href="#gallery/details">Choose a date</a></span></p>` : ''}
         <dl class="request-list">${rows.map(([label, value, hex, bad]) => `<div${bad ? ' class="mim-missing"' : ''}><dt>${label}</dt><dd>${hex ? '<i class="summary-swatch" style="--swatch:' + esc(hex) + '"></i>' : ''}${esc(value)}</dd></div>`).join('')}</dl>
         <section class="request-notes"><h3>Additional requirements</h3><p>${esc(draft.original.trim() || 'No additional requirements.')}</p></section>
         ${draft.refined ? '<section class="request-notes refined"><h3>Accepted helper version</h3><p>' + esc(draft.refined) + '</p></section>' : ''}
         ${price != null ? `<div class="mim-estimate"><span><b>${esc(rules.pricing.label)}</b> <strong>${money(price)}</strong></span><small>${esc(rules.pricing.note)}</small></div>` : ''}
         <div class="review-actions">
-          <button class="button primary" type="button" data-mim="finish" ${problem ? 'disabled' : ''}>${icon('check')} Finish prototype request</button>
+          <button class="button primary" type="button" data-mim="finish" ${problem ? 'disabled' : ''}>${icon('send')} Send on WhatsApp</button>
           <button class="button secondary" type="button" data-mim="copy">${icon('copy')} Copy request</button>
           <button class="button secondary" type="button" data-mim="download">${icon('upload')} Download JSON</button>
         </div>
@@ -575,12 +575,26 @@
     H.toast('Request JSON downloaded.');
   }
 
-  function finish(draft, button) {
+  // Sends the request to iimoo on WhatsApp (whatsapp.js) with a link to the reference photo on this site.
+  async function finish(draft, button) {
+    if (button.disabled) return;
+    const win = window.IimooWhatsApp.prepareWindow();
+    const label = button.innerHTML;
+    button.disabled = true;
+    button.textContent = 'Opening WhatsApp…';
+    const design = byId.get(draft.reference);
+    const text = 'Hi iimoo! I would like to order this cake 🎂\n\n' + requestText(draft).replace(' (PROTOTYPE, NOT SENT)', '');
+    try {
+      await window.IimooWhatsApp.send({ text, photo: design?.img, win });
+    } catch {
+      window.IimooWhatsApp.open(text, win);
+    }
+    button.disabled = false;
+    button.innerHTML = label;
     H.dialog.className = 'studio-dialog confirmation';
-    H.dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Your request is ready.</h2><p>This is a prototype, so nothing was sent to the bakery and nothing was charged. The structured request is ready for the future AI assistant and order system.</p><div class="dialog-buttons" style="justify-content:center"><button type="button" class="button secondary" data-mim="download-from-dialog">${icon('upload')} Download JSON</button><button type="submit" class="button primary">${icon('check')} Back to my request</button></div></div></form>`;
+    H.dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Your request is on its way.</h2><p>WhatsApp opened with your request and the reference photo link for iimoo. Press send in WhatsApp, and the baker will reply to confirm the design, availability and price. Nothing is charged here.</p><div class="dialog-buttons" style="justify-content:center"><button type="button" class="button secondary" data-mim="download-from-dialog">${icon('upload')} Download JSON</button><button type="submit" class="button primary">${icon('check')} Back to my request</button></div></div></form>`;
     H.dialog.showModal();
     H.burst(H.dialog.querySelector('.mascot'), 19);
-    void button;
   }
 
   function updateEstimate(draft) {

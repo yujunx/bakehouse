@@ -513,7 +513,7 @@
       ].map(([name,half,whole,dates]) => `<tr><th scope="row">${name}</th><td>${half}</td><td>${whole}</td><td>${dates}</td></tr>`).join('')}
       </tbody></table><p>November batches ran on 6–7, 12–13 and 19 November.</p>
       <div class="guide-actions"><a class="button secondary" href="https://www.instagram.com/stories/highlights/18134589946705495/" target="_blank" rel="noopener">View Instagram menu</a>
-      <a class="button primary" href="https://ig.me/m/iimoobakehouse" target="_blank" rel="noopener">${icon('send')} Ask to order</a></div></section></div>`;
+      <a class="button primary" href="${IimooWhatsApp.chatUrl('Hi iimoo! I would like to order crepe rolls 🥞\n\nFlavour(s): \nHalf or whole: \nCollection date: ')}" target="_blank" rel="noopener">${icon('send')} Ask to order on WhatsApp</a></div></section></div>`;
   }
 
   const categories = [...new Set(decorations.map(({ category }) => category))];
@@ -670,7 +670,7 @@
         ${request.refined ? '<section class="request-notes refined"><h3>Accepted helper version</h3><p>' + escape(request.refined) + '</p></section>' : ''}
         <div class="review-actions"><button class="button primary" type="button" data-action="submit">${labelIcon('Send Cake Request', 'send')}</button><button class="button secondary" type="button" data-action="copy">${labelIcon('Copy Cake Request', 'copy')}</button></div>
         <a class="text-link request-edit" href="${href(draft.path, draft.path === 'build' ? 'notes' : 'details')}">${icon('edit')} Edit cake details</a>
-        <p class="footnote">Demo submission. You can paste the copied request into a message for the baker.${draft.path === 'upload' ? ' Attach the inspiration photo when you share it.' : ''}</p>
+        <p class="footnote">Send Cake Request opens WhatsApp to iimoo (+60 11-5841 9886) with your request and a link to ${draft.path === 'upload' ? 'your inspiration photo' : 'a picture of your cake'}.</p>
       </div>
     </div>`);
   }
@@ -777,6 +777,37 @@
     const slot = document.querySelector('#cake-art-slot');
     slot.innerHTML = cake(draft, route.step === 'decorate');
     for (const input of view.querySelectorAll('[data-camera]')) input.value = draft.camera[input.dataset.camera];
+  }
+
+  // The current cake drawing as a PNG Blob (used for the download and for the WhatsApp photo link).
+  async function previewBlob() {
+    const original = view.querySelector('#cake-preview');
+    if (!original) return null;
+    const svg = original.cloneNode(true);
+    svg.querySelectorAll('.item-hit').forEach((node) => node.remove());
+    const upright = original.querySelectorAll('.upright-decoration');
+    svg.querySelectorAll('.upright-decoration').forEach((node, index) => {
+      node.style.transform = getComputedStyle(upright[index]).transform;
+    });
+    const { width, height } = original.viewBox.baseVal;
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    const source = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = width * 3;
+      canvas.height = height * 3;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff9f0';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    } finally {
+      URL.revokeObjectURL(source);
+    }
   }
 
   async function downloadCakePreview(button) {
@@ -1144,18 +1175,28 @@
     burst(document.querySelector('[data-action="copy"]'));
   }
 
+  // Sends the request to iimoo on WhatsApp with a photo link: the customer's own photo for "Bring a photo",
+  // otherwise the cake drawing.
   async function submitRequest(draft, button) {
     if (submitted) return;
     submitted = true;
+    const win = IimooWhatsApp.prepareWindow();
     button.disabled = true;
-    button.innerHTML = labelIcon('Wrapping up…', 'send');
-    await CakeServices.submit(getRequest(draft));
+    button.innerHTML = labelIcon('Preparing photo…', 'send');
+    const text = 'Hi iimoo! I would like to order this cake 🎂\n\n' + formatCakeRequest(getRequest(draft))
+      .replace(/\nReference photo: Please attach the image when sharing this request\./, '');
+    try {
+      const photo = draft.path === 'upload' && draft.file ? draft.file.url : await previewBlob().catch(() => null);
+      await IimooWhatsApp.send({ text, photo, win });
+    } catch {
+      IimooWhatsApp.open(text, win);
+    }
+    submitted = false;
     if (draft !== current() || route.step !== 'review' || !button.isConnected) return;
     button.disabled = false;
     button.innerHTML = labelIcon('Send Cake Request', 'send');
-    submitted = false;
     dialog.className = 'studio-dialog confirmation';
-    dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Sweet! Your cake idea is ready.</h2><p>You’ve completed the demo submission. Share the request with your baker to confirm the design and availability.</p><button type="submit" class="button primary">${labelIcon('Back to my request', 'check')}</button></div></form>`;
+    dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Sweet! Your cake idea is on its way.</h2><p>WhatsApp opened with your request and a photo link for iimoo. Press send in WhatsApp, and the baker will reply to confirm the design and availability.</p><button type="submit" class="button primary">${labelIcon('Back to my request', 'check')}</button></div></form>`;
     dialog.showModal();
     burst(dialog.querySelector('.mascot'), 19);
   }
