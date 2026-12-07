@@ -521,7 +521,7 @@
       </div>
       <div class="request-sheet">
         <div class="request-heading"><h2>For the baker</h2><img src="assets/cherry.svg" width="38" height="38" alt=""></div>
-        <p class="mim-proto" role="note"><b>${esc(rules.meta.label || 'Prototype')}</b> Send on WhatsApp asks pickup or delivery, then sends iimoo (+60 11-5841 9886) one link with this request and the photo. Nothing is charged.</p>
+        <p class="mim-proto" role="note"><b>${esc(rules.meta.label || 'Prototype')}</b> Send on WhatsApp asks pickup or delivery, then sends iimoo (+60 12-605 0183) one link with this request and the photo. Nothing is charged.</p>
         ${problem ? `<p class="mim-warn" role="alert">${icon('edit')} <span>${esc(problem)} <a href="#gallery/details">Choose a date</a></span></p>` : ''}
         <dl class="request-list">${rows.map(([label, value, hex, bad]) => `<div${bad ? ' class="mim-missing"' : ''}><dt>${label}</dt><dd>${hex ? '<i class="summary-swatch" style="--swatch:' + esc(hex) + '"></i>' : ''}${esc(value)}</dd></div>`).join('')}</dl>
         <section class="request-notes"><h3>Additional requirements</h3><p>${esc(draft.original.trim() || 'No additional requirements.')}</p></section>

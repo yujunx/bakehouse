@@ -694,7 +694,7 @@
         ${request.refined ? '<section class="request-notes refined"><h3>Accepted helper version</h3><p>' + escape(request.refined) + '</p></section>' : ''}
         <div class="review-actions"><button class="button primary" type="button" data-action="submit">${labelIcon('Send Cake Request', 'send')}</button><button class="button secondary" type="button" data-action="copy">${labelIcon('Copy Cake Request', 'copy')}</button></div>
         <a class="text-link request-edit" href="${href(draft.path, draft.path === 'build' ? 'notes' : 'details')}">${icon('edit')} Edit cake details</a>
-        <p class="footnote">Send Cake Request asks pickup or delivery, then sends iimoo (+60 11-5841 9886) one link with your request${draft.path === 'upload' ? ' and your inspiration photo' : ''}.</p>
+        <p class="footnote">Send Cake Request asks pickup or delivery, then sends iimoo (+60 12-605 0183) one link with your request${draft.path === 'upload' ? ' and your inspiration photo' : ''}.</p>
       </div>
     </div>`);
   }

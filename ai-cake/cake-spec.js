@@ -1,7 +1,7 @@
 // The cake "spec" is the contract between the AI and the 3D renderer.
 // The AI (or the offline parser) only ever produces this JSON; the renderer only ever reads it.
 
-import { characterForPrompt, characterTarget, normalizeCharacter } from './characters.js?v=20261207n';
+import { characterForPrompt, characterTarget, normalizeCharacter } from './characters.js?v=20261207o';
 
 export const SHAPES = ['round', 'square', 'heart', 'rectangle'];
 export const HEIGHTS = { short: 3, regular: 4, tall: 5.5 };

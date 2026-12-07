@@ -8,7 +8,7 @@
  *   s   3D cake spec (ai-cake/cake-spec.js): shown spinning, and turned into the details below
  *   r   [[label, value, hex?], ...] the cake details     n  [[heading, text], ...] notes
  */
-const VERSION = '20261207n';
+const VERSION = '20261207o';
 const KINDS = {
   mim: { label: 'Make It Mine', note: 'Picked from the iimoo gallery' },
   upload: { label: 'Bring Your Inspiration', note: 'Customer’s own inspiration photo' },

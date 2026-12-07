@@ -1,8 +1,8 @@
-import { CakeViewer } from './cake-3d.js?v=20261207n';
-import { designCake } from './ai-client.js?v=20261207n';
-import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207n';
+import { CakeViewer } from './cake-3d.js?v=20261207o';
+import { designCake } from './ai-client.js?v=20261207o';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207o';
 
-// Sending goes through whatsapp.js (window.IimooWhatsApp), which holds iimoo's number (+60 11-5841 9886),
+// Sending goes through whatsapp.js (window.IimooWhatsApp), which holds iimoo's number (+60 12-605 0183),
 // uploads the cake picture and shortens the 3D link.
 const WhatsApp = window.IimooWhatsApp;
 

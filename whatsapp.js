@@ -1,4 +1,4 @@
-/* Sends every cake order to iimoo Bakehouse on WhatsApp (+60 11-5841 9886) as one short link.
+/* Sends every cake order to iimoo Bakehouse on WhatsApp (+60 12-605 0183) as one short link.
  *
  *   const result = await IimooWhatsApp.sendOrder({ order, photo, when });   // 'sent' or 'cancelled'
  *     order  what order.html shows: { k, t, i, s, r, n } (see order.js)
@@ -12,8 +12,8 @@
  * in the chat itself: phones use the share sheet, computers copy it so Ctrl+V adds it.
  */
 (function () {
-  const NUMBER = '601158419886'; // international format without "+"
-  const PRETTY = '+60 11-5841 9886';
+  const NUMBER = '60126050183'; // international format without "+"
+  const PRETTY = '+60 12-605 0183';
   const VERCEL = 'https://iimoo-cakestudio.vercel.app'; // GitHub Pages has no server: use the Vercel functions
 
   const timeout = (ms) => {

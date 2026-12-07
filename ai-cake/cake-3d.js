@@ -6,8 +6,8 @@ import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { HEIGHTS } from './cake-spec.js?v=20261207n';
-import { characterParts } from './characters.js?v=20261207n';
+import { HEIGHTS } from './cake-spec.js?v=20261207o';
+import { characterParts } from './characters.js?v=20261207o';
 
 const BEVEL = 0.32;
 // Bold digits for number candles, loaded once from the Three.js font set.
