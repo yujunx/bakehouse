@@ -91,6 +91,8 @@ h1:focus, h2:focus, .helper-lead:focus, .dialog-inner:focus { outline: none; }
 .guide-options input:checked + span { border-color: var(--jam); background: var(--pink); color: var(--jam-dark); }
 .guide-options input:focus-visible + span { outline: 3px solid #875aa3; outline-offset: 2px; }
 .guide-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 22px; }
+.guide-skip { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 26px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.guide-skip p { flex: 1 1 260px; margin: 0; font-size: .92rem; }
 .guide-card > h2 + p, .crepe-card > h1 + p { margin-top: 12px; }
 .guide-card .request-list { margin-block: 15px; }
 .crepe-card { max-width: 680px; margin: 22px auto 0; }

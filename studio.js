@@ -494,6 +494,10 @@
         ${draft.guideIndex ? '<button type="button" class="text-link" data-action="guide-back">' + icon('back') + ' Previous question</button>' : ''}
         <button type="submit" class="button primary">${labelIcon(question.key === 'message' ? 'Design my cake' : 'Next question', 'arrow')}</button>
       </div>
+      <div class="guide-skip">
+        <p><strong>Know what you want?</strong> Skip the questions, describe the whole cake in your own words and see it in 3D.</p>
+        <button type="button" class="button secondary" data-action="skip-to-ai">${labelIcon('Skip to the AI 3D builder', 'sparkle')}</button>
+      </div>
     </form>`);
   }
 
@@ -1193,6 +1197,23 @@
     if (action === 'guide-back') {
       draft.guideIndex--;
       return showGuideQuestion();
+    }
+    if (action === 'skip-to-ai') {
+      // Carry over everything answered so far (and what is typed on this question) as one description.
+      const form = target.closest('form');
+      const typed = String(new FormData(form).get('answer') || '').trim();
+      const question = CakeServices.guidedQuestions(draft.guideAnswers)[draft.guideIndex];
+      const a = { ...draft.guideAnswers, ...(typed ? { [question.key]: typed } : {}) };
+      const prompt = [
+        a.idea,
+        a.shape && a.shape.toLowerCase() + ' cake',
+        a.size && a.size.replace(' inches', ' inch'),
+        a.colour && a.colour !== 'Choose for me' && a.colour.toLowerCase() + ' frosting',
+        a.flavour && a.flavour.toLowerCase() + ' flavour',
+        a.message && 'write "' + a.message.replace(/"/g, '') + '"'
+      ].filter(Boolean).join(', ');
+      location.href = 'ai-cake.html' + (prompt ? '#prompt=' + encodeURIComponent(prompt) : '');
+      return;
     }
     if (action === 'guide-edit') {
       draft.guideIndex = 0;

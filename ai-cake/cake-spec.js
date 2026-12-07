@@ -351,7 +351,9 @@ export function parsePrompt(prompt, current) {
     const unquoted = text.match(/\b(?:write|written|writing|words?|wording|says?|saying|tulis(?:kan)?|ayat|message)\b\s*(?:of|is|as|:|-)?\s*([a-z0-9 !&'’]{2,40}?)(?=$|[.,;]| on the | at the | in )/);
     const words = unquoted?.[1].trim().replace(/^(?:to|to say|to read|into)\s+/, '');
     const notWriting = new RegExp('^(?:on|it|the|in|at|bigger|smaller|larger|colou?r|' + COLOR_RE + ')\\b');
-    if (words && !notWriting.test(words)) {
+    // "a candle that says 18" is a number candle, not writing.
+    const candleNumber = /^\d{1,3}$/.test(words || '') && /\b(?:candles?|lilin)\b[\w\s]{0,15}$/.test(text.slice(0, unquoted.index));
+    if (words && !notWriting.test(words) && !candleNumber) {
       lettering = words.replace(/\b\w/g, (c) => c.toUpperCase());
       text = text.replace(unquoted[1], ' qquoteq ');
     }
@@ -402,18 +404,28 @@ export function parsePrompt(prompt, current) {
     const candle = '(?:number\\s+|digit\\s+|age\\s+)?(?:candles?|lilin)';
     const singles = [...text.matchAll(new RegExp('\\b' + candle + '\\s+(?:no\\.?\\s*|number\\s+|nombor\\s+|angka\\s+)?(\\d)(?!\\d)', 'g'))];
     if (singles.length > 1) return { digits: singles.map((m) => m[1]).join(''), phrases: singles.map((m) => m[0]) };
-    const after = text.match(new RegExp('\\b' + candle + '\\s+(?:for\\s+|of\\s+|no\\.?\\s*|number\\s+|nombor\\s+|angka\\s+|umur\\s+)?(?:the\\s+)?(?:age\\s+|umur\\s+)?(\\d{1,3})(?:st|nd|rd|th)?\\b(?:\\s+(?:age|years?(?: old)?|tahun|birthday|bday))?'));
+    // Up to four small words may sit between the candle and the number: "candle ages 18", "candle that says 18",
+    // "change the candle to 18", "candle for my 18 birthday". A number followed by a topping is a count, not an age
+    // ("candle with 2 strawberries").
+    const filler = '(?:(?:for|of|with|that|which|says?|saying|shows?|showing|reads?|to|be|is|as|ages?|aged|age|umur|my|her|his|their|the|a|no\\.?|number|nombor|angka|=|:)\\s*){0,4}';
+    const notCount = '(?!\\s*(?:x\\s*)?(?:' + Object.values(TOPPINGS).map((t) => t.words).join('|') + '|tiers?|layers?|floors?|tingkat|inch|")\\b)';
+    const after = text.match(new RegExp('\\b' + candle + '\\s+' + filler + '(\\d{1,3})(?:st|nd|rd|th)?\\b' + notCount + '(?:\\s+(?:age|years?(?: old)?|tahun|birthday|bday))?'));
     if (after) return { digits: after[1], phrases: [after[0]] };
     const before = text.match(/\b(\d{1,3})(?:st|nd|rd|th)?\s*(?:years?\s*old\s*|age\s*)?(number\s+|digit\s+)?(?:candles?|lilin)\b/);
     if (before && (before[2] || Number(before[1]) > 12 || /(?:st|nd|rd|th)\s*(?:candle|lilin)/.test(before[0]))) return { digits: before[1], phrases: [before[0]] };
-    if (/\b(?:number|digit|age)\s+candles?\b|\blilin (?:nombor|angka|umur)\b/.test(text)) {
-      const age = text.match(/\b(?:age|umur|turning|berusia)\s+(\d{1,3})\b|\b(\d{1,3})(?:st|nd|rd|th)?\s*(?:birthday|bday|years?\s*old|tahun)\b/);
-      if (age) return { digits: age[1] || age[2], phrases: [text.match(/\b(?:number|digit|age)\s+candles?\b|\blilin (?:nombor|angka|umur)\b/)[0]] };
+    // An age said anywhere plus ONE candle ("turning 18, add a candle", "18th birthday with a candle") means a number
+    // candle. A counted "3 candles" stays as plain candles.
+    const ageCandle = text.match(/\b(?:number|digit|age)\s+candles?\b|\blilin (?:nombor|angka|umur)\b/)
+      || (!/\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|some|few|many)\s+(?:candles|lilin)\b/.test(text) && text.match(/\b(?:a\s+|one\s+|the\s+)?(?:candle|lilin)\b/));
+    if (ageCandle) {
+      const age = text.match(/\b(?:age|aged|umur|turning|turns|berusia)\s+(\d{1,3})\b|\b(\d{1,3})(?:st|nd|rd|th)?\s*(?:birthday|bday|years?\s*old|tahun|yo)\b/);
+      if (age) return { digits: age[1] || age[2], phrases: [ageCandle[0]] };
     }
     return null;
   })();
   if (numberCandle) {
-    spec.toppings = spec.toppings.filter((t) => t.type !== 'number-candle');
+    // A single plain candle becomes the number candle ("make the candle 18"); a set of several candles stays.
+    spec.toppings = spec.toppings.filter((t) => t.type !== 'number-candle' && !(t.type === 'candle' && t.count <= 1));
     spec.toppings.push({ type: 'number-candle', count: 1, label: numberCandle.digits.slice(0, 3), color: null, tier: total - 1, size: 'regular', position: null });
     numberCandle.phrases.forEach((phrase) => { text = text.replace(phrase, ' '); });
   }

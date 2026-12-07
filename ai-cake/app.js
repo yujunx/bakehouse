@@ -149,11 +149,19 @@ async function start() {
   await Promise.race([document.fonts.load('italic 600 64px Fraunces'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const code = location.hash.match(/^#design=(.+)$/)?.[1];
   const shared = code && decodeSpec(code);
+  // "Dream It, Build It" can skip its questions and hand over what the customer already typed (#prompt=...).
+  const handed = location.hash.match(/^#prompt=(.+)$/)?.[1];
   if (shared) {
     document.getElementById('shared-banner').hidden = false;
     show(shared, { keepView: false });
   } else {
     viewer?.setSpec(emptySpec());
+    if (handed) {
+      let words = '';
+      try { words = decodeURIComponent(handed).slice(0, 500).trim(); } catch { /* ignore a broken link */ }
+      window.history.replaceState(null, '', location.pathname);
+      if (words) { els.prompt.value = words; els.form.requestSubmit(); }
+    }
   }
   window.__cake = { get spec() { return spec; }, viewer };
 }
