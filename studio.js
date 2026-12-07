@@ -144,7 +144,7 @@
   const current = () => drafts[route.path];
   const colorFor = frostingColor;
   const foundationSnapshot = (draft) => Object.fromEntries(Object.keys(defaultFoundation).map((field) => [field, draft[field]]));
-  const refFor = (draft) => designsById.get(draft.reference);
+  const refFor = (draft) => designsById.get(draft.reference) || window.MakeItMine?.designFor?.(draft.reference);
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canReset = (draft) => Boolean(draft.items.length) ||
     Object.keys(defaultFoundation).some((field) => draft[field] !== defaultFoundation[field]);
@@ -576,7 +576,7 @@
 
   function notes(draft) {
     const placeholder = {
-      gallery: 'I love the piping. Could the ribbon be pink and the name say “Happy Birthday Isla”?',
+      gallery: 'I want to keep this design but change the colour to pink, remove the cherries and add a white bow.',
       upload: 'Keep the scalloped piping and the pearls. I’d like pistachio frosting instead of white.',
       build: 'I’d love fluffy frosting, a little sparkle and “Happy Birthday Chloe” across the top.'
     }[draft.path];
@@ -739,7 +739,9 @@
     route = { path, step };
     draft.visited.add(step);
     submitted = false;
-    if (step === 'review') view.innerHTML = reviewView(draft);
+    const makeItMine = path === 'gallery' && window.MakeItMine?.ready;
+    if (makeItMine) view.innerHTML = window.MakeItMine.render(draft, step);
+    else if (step === 'review') view.innerHTML = reviewView(draft);
     else if (path === 'gallery') view.innerHTML = step === 'details' ? detailsView(draft) : galleryView(draft);
     else if (path === 'upload') view.innerHTML = step === 'details' ? detailsView(draft) : uploadView(draft);
     else if (step === 'decorate') view.innerHTML = decorateView(draft);
@@ -749,7 +751,8 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
     document.querySelector('#page-title').focus({ preventScroll: true });
     document.title = document.querySelector('#page-title').textContent + ' · iimoo Bakehouse';
-    if (step === 'review') {
+    if (makeItMine) window.MakeItMine.afterRender(draft, step);
+    else if (step === 'review') {
       const box = document.querySelector('.reveal-box');
       setTimeout(() => { if (box.isConnected) burst(box, 13); }, 420);
     }
@@ -1402,6 +1405,7 @@
       draft.rangeEdit = false;
       return;
     }
+    if (field.closest('.mim')) return; // Make It Mine controls are handled in make-it-mine.js
     if (!field.matches('input[type="radio"]')) return;
     if (field.name === 'color' && route.step === 'decorate') remember(draft, foundationSnapshot(draft));
     draft[field.name] = field.name === 'size' ? Number(field.value) : field.value;
@@ -1582,6 +1586,9 @@
     main.focus();
     main.scrollIntoView();
   });
+  // Shared helpers for feature modules (currently make-it-mine.js). Add to this object rather than reaching into the closure.
+  window.StudioHost = { view, dialog, drafts, go, href, icon, escape, toast, burst, announce, reducedMotion, sheet, notes, renderRoute };
+  window.MakeItMine?.attach?.(window.StudioHost);
   window.addEventListener('hashchange', () => {
     const destination = location.hash.slice(1);
     const fromHome = route.path === 'home';
