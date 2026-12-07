@@ -40,6 +40,9 @@ FILES = [
     "make-it-mine.js",
     "make-it-mine.css",
     "whatsapp.js",
+    "order.html",
+    "order.js",
+    "order.css",
     "data/bakery/cake_catalog.js",
     "data/mock/mock_business_rules.js",
 ]

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9f0">
+  <meta name="robots" content="noindex">
+  <title>Cake order · iimoo Bakehouse</title>
+  <meta property="og:title" content="New cake order · iimoo Bakehouse">
+  <meta property="og:description" content="Tap to see the cake, its photo and every detail.">
+  <meta property="og:image" content="https://iimoo-cakestudio.vercel.app/assets/option-3d.jpg">
+  <link rel="icon" href="assets/iimoo-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css?v=20261207k">
+  <link rel="stylesheet" href="order.css?v=20261207k">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="index.html" aria-label="iimoo Bakehouse home">
+        <img src="assets/iimoo-logo.png" alt="" width="1142" height="1148">
+      </a>
+    </div>
+  </header>
+  <main id="order" class="shell order" tabindex="-1">
+    <p class="order-loading">Opening the order…</p>
+  </main>
+  <noscript><p class="shell">Turn on JavaScript to see this cake order.</p></noscript>
+  <script type="module" src="order.js?v=20261207k"></script>
+</body>
+</html>

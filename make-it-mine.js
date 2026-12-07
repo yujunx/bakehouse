@@ -491,23 +491,29 @@
     ].filter((line) => line !== '').join('\n').replace('Additional requirements:', '\nAdditional requirements:');
   }
 
-  function reviewView(draft) {
+  // The cake details as [label, value, colour hex]: shown on the review page and on the owner's order page.
+  function summaryRows(draft) {
     const m = ensure(draft);
     const design = byId.get(draft.reference);
-    const problem = dateProblem(m.date);
-    const price = estimate(draft);
     const colour = colourOf(m);
     const swatch = m.colourId === 'custom' ? m.customHex : colour?.hex;
-    const rows = [
+    return [
       ['Reference cake', design.title],
       ['Design', approach(m)],
       ['Cake size', sizeOf(m)?.label + (sizeOf(m)?.serves ? ' · ' + sizeOf(m).serves : '')],
       ['Flavour', flavourOf(m)?.label],
       ['Shape', shapeText(m, design)],
       ['Base colour', colourText(m, design), swatch],
-      ['Cake wording', m.wording.trim() ? '“' + m.wording.trim() + '”' : 'No wording'],
-      ['Collection date', m.date ? prettyDate(m.date) : 'Not chosen yet', null, Boolean(problem)]
+      ['Cake wording', m.wording.trim() ? '“' + m.wording.trim() + '”' : 'No wording']
     ];
+  }
+
+  function reviewView(draft) {
+    const m = ensure(draft);
+    const design = byId.get(draft.reference);
+    const problem = dateProblem(m.date);
+    const price = estimate(draft);
+    const rows = [...summaryRows(draft), ['Collection date', m.date ? prettyDate(m.date) : 'Not chosen yet', null, Boolean(problem)]];
     const body = `<div class="split-layout review-layout mim">
       <div class="preview-column">
         <div class="reveal-box">${referenceFigure(design, 'reference-frame')}<div class="box-lid" aria-hidden="true"></div></div>
@@ -515,7 +521,7 @@
       </div>
       <div class="request-sheet">
         <div class="request-heading"><h2>For the baker</h2><img src="assets/cherry.svg" width="38" height="38" alt=""></div>
-        <p class="mim-proto" role="note"><b>${esc(rules.meta.label || 'Prototype')}</b> Send on WhatsApp opens a chat with iimoo (+60 11-5841 9886) with this request and the reference photo. Nothing is charged.</p>
+        <p class="mim-proto" role="note"><b>${esc(rules.meta.label || 'Prototype')}</b> Send on WhatsApp asks pickup or delivery, then sends iimoo (+60 11-5841 9886) one link with this request and the photo. Nothing is charged.</p>
         ${problem ? `<p class="mim-warn" role="alert">${icon('edit')} <span>${esc(problem)} <a href="#gallery/details">Choose a date</a></span></p>` : ''}
         <dl class="request-list">${rows.map(([label, value, hex, bad]) => `<div${bad ? ' class="mim-missing"' : ''}><dt>${label}</dt><dd>${hex ? '<i class="summary-swatch" style="--swatch:' + esc(hex) + '"></i>' : ''}${esc(value)}</dd></div>`).join('')}</dl>
         <section class="request-notes"><h3>Additional requirements</h3><p>${esc(draft.original.trim() || 'No additional requirements.')}</p></section>
@@ -578,15 +584,23 @@
     H.toast('Request JSON downloaded.');
   }
 
-  // Sends the request to iimoo on WhatsApp (whatsapp.js) with a link to the reference photo on this site.
+  // Asks pickup or delivery (date prefilled), then sends iimoo one short link to the order page (whatsapp.js).
   async function finish(draft, button) {
     if (button.disabled) return;
     let result = 'cancelled';
     button.disabled = true;
+    const m = ensure(draft);
     const design = byId.get(draft.reference);
     const text = 'Hi iimoo! I would like to order this cake 🎂\n\n' + requestText(draft).replace(' (PROTOTYPE, NOT SENT)', '');
+    const price = estimate(draft);
+    const order = {
+      k: 'mim', t: design.title, i: design.img,
+      r: summaryRows(draft).map(([label, value, hex]) => (hex ? [label, value, hex] : [label, value]))
+        .concat(price != null ? [[rules.pricing.label, money(price) + ' (not a quote)']] : []),
+      n: [['Customer notes', draft.original.trim()], ['Helper version', draft.refined || '']]
+    };
     try {
-      result = await window.IimooWhatsApp.send({ text, photo: design?.img });
+      result = await window.IimooWhatsApp.sendOrder({ order, when: { d: m.date } });
     } catch {
       window.IimooWhatsApp.open(text);
       result = 'sent';
@@ -594,7 +608,7 @@
     button.disabled = false;
     if (result !== 'sent') return;
     H.dialog.className = 'studio-dialog confirmation';
-    H.dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Your request is on its way.</h2><p>Your request and the reference photo are in WhatsApp for iimoo. Once you press send there, the baker will reply to confirm the design, availability and price. Nothing is charged here.</p><div class="dialog-buttons" style="justify-content:center"><button type="button" class="button secondary" data-mim="download-from-dialog">${icon('upload')} Download JSON</button><button type="submit" class="button primary">${icon('check')} Back to my request</button></div></div></form>`;
+    H.dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Your request is on its way.</h2><p>A short link to your order is in WhatsApp for iimoo. Once you press send there, the baker will reply to confirm the design, availability and price. Nothing is charged here.</p><div class="dialog-buttons" style="justify-content:center"><button type="button" class="button secondary" data-mim="download-from-dialog">${icon('upload')} Download JSON</button><button type="submit" class="button primary">${icon('check')} Back to my request</button></div></div></form>`;
     H.dialog.showModal();
     H.burst(H.dialog.querySelector('.mascot'), 19);
   }

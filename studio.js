@@ -666,13 +666,20 @@
     };
   }
 
+  // The cake details as [label, value, colour hex]: shown on the review page and on the owner's order page.
+  function summaryRows(draft) {
+    const request = getRequest(draft);
+    return [
+      ['Starting point', paths[draft.path].title], ['Design idea', request.designIdea], ['Reference', request.reference], ['Cake shape', request.shape],
+      ['Cake size', request.size + ' inches'], ['Cake flavour', request.flavour], ['Main frosting', request.frosting, colorFor(draft).hex],
+      ['Top frosting', request.frostingTop, request.frostingTop], ['Frosting finish', request.frostingFinish], ['Border', request.frostingBorder],
+      ['Border colour', request.frostingTrim, request.frostingTrim], ['Decorations', draft.path === 'build' ? request.decorations.join(', ') || 'None' : '']
+    ].filter(([, value]) => value);
+  }
+
   function reviewView(draft) {
     const request = getRequest(draft);
-    const rows = [
-      ['Starting point', paths[draft.path].title], ['Design idea', request.designIdea], ['Reference', request.reference], ['Cake shape', request.shape],
-      ['Cake size', request.size + ' inches'], ['Cake flavour', request.flavour], ['Main frosting', request.frosting],
-      ['Top frosting', request.frostingTop], ['Frosting finish', request.frostingFinish], ['Border', request.frostingBorder], ['Border colour', request.frostingTrim]
-    ].filter(([, value]) => value);
+    const rows = summaryRows(draft).filter(([label]) => label !== 'Decorations');
     return sheet(draft, 'Your cake request', 'Give the details one last look before sharing your idea with the baker.', `<div class="split-layout review-layout">
       <div class="preview-column">
         <div class="reveal-box">${preview(draft)}<div class="box-lid" aria-hidden="true"></div></div>
@@ -687,7 +694,7 @@
         ${request.refined ? '<section class="request-notes refined"><h3>Accepted helper version</h3><p>' + escape(request.refined) + '</p></section>' : ''}
         <div class="review-actions"><button class="button primary" type="button" data-action="submit">${labelIcon('Send Cake Request', 'send')}</button><button class="button secondary" type="button" data-action="copy">${labelIcon('Copy Cake Request', 'copy')}</button></div>
         <a class="text-link request-edit" href="${href(draft.path, draft.path === 'build' ? 'notes' : 'details')}">${icon('edit')} Edit cake details</a>
-        <p class="footnote">Send Cake Request opens WhatsApp to iimoo (+60 11-5841 9886) with your request and ${draft.path === 'upload' ? 'your inspiration photo' : 'a picture of your cake'}.</p>
+        <p class="footnote">Send Cake Request asks pickup or delivery, then sends iimoo (+60 11-5841 9886) one link with your request${draft.path === 'upload' ? ' and your inspiration photo' : ''}.</p>
       </div>
     </div>`);
   }
@@ -1201,9 +1208,18 @@
     const text = 'Hi iimoo! I would like to order this cake 🎂\n\n' + formatCakeRequest(getRequest(draft))
       .replace(/\nReference photo: Please attach the image when sharing this request\./, '');
     let result = 'cancelled';
+    const request = getRequest(draft);
+    const order = {
+      k: draft.path === 'gallery' ? 'mim' : draft.path,
+      t: draft.path === 'gallery' ? refFor(draft).name : draft.path === 'upload' ? 'Cake like my photo' : 'My own cake design',
+      r: summaryRows(draft).filter(([label]) => label !== 'Starting point').map(([label, value, hex]) => (hex ? [label, value, hex] : [label, value])),
+      n: [['Customer notes', request.original], ['Helper version', request.refined || '']]
+    };
     try {
-      const photo = draft.path === 'upload' && draft.file ? draft.file.url : await previewBlob().catch(() => null);
-      result = await IimooWhatsApp.send({ text, photo });
+      // A gallery picture is on this site, so the order page shows it. Any other photo goes with the message.
+      if (draft.path === 'gallery') order.i = refFor(draft).img;
+      const photo = draft.path === 'upload' && draft.file ? draft.file.url : draft.path === 'gallery' ? null : await previewBlob().catch(() => null);
+      result = await IimooWhatsApp.sendOrder({ order, photo });
     } catch {
       IimooWhatsApp.open(text);
       result = 'sent';
@@ -1213,7 +1229,7 @@
     button.disabled = false;
     if (result !== 'sent' || draft !== current() || route.step !== 'review') return;
     dialog.className = 'studio-dialog confirmation';
-    dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Sweet! Your cake idea is on its way.</h2><p>Your request and cake photo are in WhatsApp for iimoo. Once you press send there, the baker will reply to confirm the design and availability.</p><button type="submit" class="button primary">${labelIcon('Back to my request', 'check')}</button></div></form>`;
+    dialog.innerHTML = `<form method="dialog" class="dialog-inner"><div class="dialog-head"><span></span><button type="submit" class="icon-button" aria-label="Close">${icon('close')}</button></div><div class="confirmation-content">${mascot()}<h2>Sweet! Your cake idea is on its way.</h2><p>A short link to your order is in WhatsApp for iimoo. Once you press send there, the baker will reply to confirm the design and availability.</p><button type="submit" class="button primary">${labelIcon('Back to my request', 'check')}</button></div></form>`;
     dialog.showModal();
     burst(dialog.querySelector('.mascot'), 19);
   }

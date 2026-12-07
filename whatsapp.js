@@ -1,15 +1,15 @@
-/* Sends every cake request to iimoo Bakehouse on WhatsApp (+60 11-5841 9886), with the real cake photo.
+/* Sends every cake order to iimoo Bakehouse on WhatsApp (+60 11-5841 9886) as one short link.
  *
- *   const result = await IimooWhatsApp.send({ text, photo, link });   // 'sent' or 'cancelled'
- *     text   the request, ready to read in a chat
- *     photo  optional picture: a Blob, a data: URL, a blob: URL, a same-site image path or a <canvas>
- *     link   optional long link (the 3D design). It is shortened with v.gd.
+ *   const result = await IimooWhatsApp.sendOrder({ order, photo, when });   // 'sent' or 'cancelled'
+ *     order  what order.html shows: { k, t, i, s, r, n } (see order.js)
+ *     photo  optional customer photo that is not on this site: a Blob, data: URL, blob: URL or <canvas>
+ *     when   optional prefill for the pickup / delivery form, e.g. { d: '2026-12-20' }
  *
- * A wa.me link can only carry text, so the photo travels another way. A small "Ready to send" window:
- *   - phones: opens the share sheet with the photo and the message together. The customer picks WhatsApp
- *     and the iimoo chat, and the photo arrives with the order as its caption;
- *   - computers: copies the photo, then opens the iimoo chat with the message filled in. Ctrl+V adds the photo.
- * If a photo store is available (api/cake-photo.js with Vercel Blob), the message also carries a photo link.
+ * First a small form asks: self pickup or delivery, the date, an optional time, the address (delivery) and a name.
+ * The whole order is packed into order.html#o=..., shortened with v.gd and sent as a two-line WhatsApp message.
+ * The owner taps the link and sees the photo, the cake spinning in 3D and every detail.
+ * A customer photo needs a photo store (api/cake-photo.js) to appear on the order page. Without one it is sent
+ * in the chat itself: phones use the share sheet, computers copy it so Ctrl+V adds it.
  */
 (function () {
   const NUMBER = '601158419886'; // international format without "+"
@@ -107,7 +107,27 @@
 .wa-dialog kbd{font:inherit;font-weight:700;background:#fff;border:1px solid #e3c3cb;border-radius:6px;padding:1px 6px}
 .wa-dialog .wa-busy{display:flex;align-items:center;gap:12px;margin:14px 0 6px}
 .wa-dialog .wa-busy i{width:22px;height:22px;border-radius:50%;border:3px solid #f2c7d2;border-top-color:#a33a5c;animation:wa-spin .8s linear infinite}
-@keyframes wa-spin{to{transform:rotate(360deg)}}`;
+@keyframes wa-spin{to{transform:rotate(360deg)}}
+.wa-dialog form{display:grid;gap:12px;margin-top:12px}
+.wa-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wa-modes label{position:relative;cursor:pointer}
+.wa-modes input{position:absolute;opacity:0;pointer-events:none}
+.wa-modes span{display:grid;justify-items:center;gap:2px;padding:12px 8px;border-radius:16px;background:#fff;border:2px solid #ecd2d8;text-align:center;font-size:1.6rem;line-height:1.1;transition:border-color .15s,background .15s}
+.wa-modes b{font-size:.98rem}
+.wa-modes small{font-size:.76rem;font-weight:600;color:#7a5a55}
+.wa-modes input:checked+span{border-color:#a72d52;background:#fdeef2;box-shadow:0 0 0 3px #a72d5222}
+.wa-modes input:focus-visible+span{outline:3px solid #a72d52;outline-offset:2px}
+.wa-field{display:grid;gap:5px;font-size:.88rem;font-weight:800}
+.wa-field small{font-weight:600;color:#7a5a55}
+.wa-field input,.wa-field textarea{width:100%;font:inherit;font-weight:600;padding:10px 12px;border-radius:12px;border:1.5px solid #e3c3cb;background:#fff;color:inherit}
+.wa-field textarea{resize:vertical;min-height:72px}
+.wa-row{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.wa-dialog form .button{justify-content:center;width:100%;margin-top:4px}
+.wa-small{font-size:.8rem!important;color:#7a5a55;text-align:center;margin:0!important}`;
+
+  const SAVED = 'iimoo-delivery';
+  const todayIso = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
   function dialogUI() {
     if (!document.getElementById('wa-style')) {
@@ -131,10 +151,54 @@
     };
     return {
       done,
-      busy() {
-        render('<h2 id="wa-title">Preparing your request…</h2><div class="wa-busy"><i></i><span>Getting your cake photo and a short link ready.</span></div>');
-        dialog.showModal();
+      // Pickup or delivery, date, time, address and name. Calls onSend(values) inside the click, so a window can open.
+      ask(prefill, onSend) {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch { /* nothing saved */ }
+        const v = { m: 'pickup', ...saved, ...prefill };
+        const today = todayIso();
+        render(`<h2 id="wa-title">How do you get your cake?</h2>
+          <form novalidate>
+            <div class="wa-modes" role="radiogroup" aria-label="Pickup or delivery">
+              <label><input type="radio" name="m" value="pickup" ${v.m !== 'delivery' ? 'checked' : ''}><span>🏠<b>Self pickup</b><small>Collect from iimoo</small></span></label>
+              <label><input type="radio" name="m" value="delivery" ${v.m === 'delivery' ? 'checked' : ''}><span>🚗<b>Delivery</b><small>Bring it to me</small></span></label>
+            </div>
+            <div class="wa-row">
+              <label class="wa-field"><span data-wa-date>Pickup date</span><input type="date" name="d" min="${today}" value="${escapeHtml(v.d && v.d >= today ? v.d : '')}" required></label>
+              <label class="wa-field"><span>Time <small>(optional)</small></span><input type="time" name="tm" value="${escapeHtml(v.tm || '')}"></label>
+            </div>
+            <label class="wa-field" data-wa-address><span>Delivery address</span><textarea name="a" rows="3" maxlength="300" autocomplete="street-address" placeholder="House no., street, area, postcode">${escapeHtml(v.a || '')}</textarea></label>
+            <label class="wa-field"><span>Your name <small>(optional)</small></span><input name="nm" maxlength="60" autocomplete="name" value="${escapeHtml(v.nm || '')}"></label>
+            <p class="error-text" role="alert" hidden></p>
+            <button type="submit" class="button primary">Send to iimoo on WhatsApp</button>
+            <p class="wa-small">iimoo replies to confirm the date, price and any delivery fee. Nothing is charged here.</p>
+          </form>`);
+        const form = dialog.querySelector('form');
+        const sync = () => {
+          const delivery = form.m.value === 'delivery';
+          dialog.querySelector('[data-wa-address]').hidden = !delivery;
+          dialog.querySelector('[data-wa-date]').textContent = delivery ? 'Delivery date' : 'Pickup date';
+          form.a.required = delivery;
+        };
+        form.addEventListener('change', sync);
+        sync();
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const error = form.querySelector('.error-text');
+          const values = { m: form.m.value, d: form.d.value, tm: form.tm.value, a: form.m.value === 'delivery' ? form.a.value.trim() : '', nm: form.nm.value.trim() };
+          const problem = !values.d ? ['d', 'Please choose a date.'] : values.d < today ? ['d', 'Please choose today or a later date.']
+            : values.m === 'delivery' && values.a.length < 8 ? ['a', 'Please write the delivery address.'] : null;
+          if (problem) { error.textContent = problem[1]; error.hidden = false; form[problem[0]].focus(); return; }
+          try { localStorage.setItem(SAVED, JSON.stringify({ m: values.m, a: values.a || saved.a || '', nm: values.nm })); } catch { /* private mode */ }
+          onSend(values);
+        });
+        if (!dialog.open) dialog.showModal();
       },
+      busy(text = 'Getting your cake photo and a short link ready.') {
+        render('<h2 id="wa-title">Preparing your order…</h2><div class="wa-busy"><i></i><span>' + text + '</span></div>');
+        if (!dialog.open) dialog.showModal();
+      },
+      sent() { result = 'sent'; dialog.close(); },
       ready({ message, jpeg }) {
         const photoUrl = jpeg ? URL.createObjectURL(jpeg) : '';
         if (photoUrl) urls.push(photoUrl);
@@ -189,23 +253,58 @@
     };
   }
 
-  async function send({ text, photo, link, linkLabel = 'See it in 3D' }) {
+  // The order travels inside the link: JSON, deflate-compressed where the browser can, then base64url.
+  const base64Url = (bytes) => {
+    let binary = '';
+    bytes.forEach((b) => { binary += String.fromCharCode(b); });
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  async function orderLink(order) {
+    const bytes = new TextEncoder().encode(JSON.stringify(order));
+    let code = '0' + base64Url(bytes);
+    if (window.CompressionStream) {
+      try {
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+        code = '1' + base64Url(new Uint8Array(await new Response(stream).arrayBuffer()));
+      } catch { /* keep the plain version */ }
+    }
+    return new URL('order.html#o=' + code, location.href).href;
+  }
+
+  const greeting = (order, link, photoInChat) => 'Hi iimoo! I would like to order ' + (order.t ? '“' + order.t + '”' : 'a cake') + ' 🎂\n'
+    + (photoInChat ? '📷 My inspiration photo is attached.\n' : '') + '👉 ' + link;
+
+  async function sendOrder({ order, photo, when = {} }) {
     const ui = dialogUI();
-    ui.busy();
-    let jpeg = null;
-    if (photo) { try { jpeg = await toJpeg(photo); } catch { jpeg = null; } }
-    const onSite = typeof photo === 'string' && !/^(?:data|blob):/.test(photo);
-    const [stored, shortLink] = await Promise.all([
-      onSite ? new URL(photo, location.href).href : jpeg ? uploadPhoto(jpeg) : '',
-      shorten(link)
-    ]);
-    const photoLink = stored.length > 45 ? await shorten(stored) : stored;
-    const lines = [String(text).trim()];
-    if (photoLink) lines.push('', '📷 Photo: ' + photoLink);
-    if (shortLink) lines.push((photoLink ? '' : '\n') + '🎂 ' + linkLabel + ': ' + shortLink);
-    ui.ready({ message: lines.join('\n'), jpeg });
+    const external = Boolean(photo) && !(typeof photo === 'string' && !/^(?:data|blob):/.test(photo));
+    ui.ask(when, (g) => {
+      const full = { ...order, g, at: todayIso() };
+      if (!external) {
+        // Open the tab inside the click, so browsers allow it; fill in WhatsApp once the short link is ready.
+        const win = isPhone() ? null : window.open('', '_blank');
+        if (win) { try { win.opener = null; win.document.title = 'Opening WhatsApp…'; win.document.body.textContent = 'Opening WhatsApp…'; } catch { /* fine */ } }
+        ui.busy('Making a short link to your order.');
+        orderLink(full).then(shorten).then((link) => {
+          const url = chatUrl(greeting(full, link));
+          if (win) win.location.href = url;
+          else location.href = url;
+          ui.sent();
+        });
+        return;
+      }
+      ui.busy();
+      (async () => {
+        let jpeg = null;
+        try { jpeg = await toJpeg(photo); } catch { jpeg = null; }
+        const stored = jpeg ? await uploadPhoto(jpeg) : '';
+        if (stored) full.i = stored;
+        else if (jpeg) full.pa = 1;
+        const link = await shorten(await orderLink(full));
+        ui.ready({ message: greeting(full, link, !stored && jpeg), jpeg: stored ? null : jpeg });
+      })();
+    });
     return ui.done;
   }
 
-  window.IimooWhatsApp = Object.freeze({ NUMBER, send, open, chatUrl, shorten, toJpeg });
+  window.IimooWhatsApp = Object.freeze({ NUMBER, sendOrder, open, chatUrl, shorten, toJpeg, orderLink });
 })();

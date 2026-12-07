@@ -1,6 +1,6 @@
-import { CakeViewer } from './cake-3d.js?v=20261207j';
-import { designCake } from './ai-client.js?v=20261207j';
-import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207j';
+import { CakeViewer } from './cake-3d.js?v=20261207k';
+import { designCake } from './ai-client.js?v=20261207k';
+import { emptySpec, encodeSpec, decodeSpec, describeTier, describeTopping, describeText, orderText } from './cake-spec.js?v=20261207k';
 
 // Sending goes through whatsapp.js (window.IimooWhatsApp), which holds iimoo's number (+60 11-5841 9886),
 // uploads the cake picture and shortens the 3D link.
@@ -132,8 +132,8 @@ els.whatsapp.addEventListener('click', async (event) => {
   if (els.whatsapp.getAttribute('aria-busy') === 'true') return;
   els.whatsapp.setAttribute('aria-busy', 'true');
   try {
-    // Opens a "Ready to send" window: the photo goes by share sheet (phones) or copy and paste (computers).
-    await WhatsApp.send({ text: 'Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec), photo: viewer.snapshot(), link: shareLink() });
+    // Asks pickup or delivery, then sends one short link; the order page shows this cake spinning in 3D.
+    await WhatsApp.sendOrder({ order: { k: '3d', t: spec.name, s: spec } });
   } catch {
     WhatsApp.open('Hi iimoo! I would like to order this cake 🎂\n\n' + orderText(spec, shareLink()));
   } finally {
